@@ -52,7 +52,8 @@ const unsigned int MAX_SVG_FILE_SIZE = 1024 * 1024 * 20;
 
 // this may be an artificial limitation and might make configurable, or ignore custom setting only for win32
 #ifdef _WIN64
-const unsigned int MAX_IMAGE_PIXELS = 65535 * 65535;
+// Decoders compute stride * height in 32-bit int; above ~536M pixels the byte size wraps around
+const unsigned int MAX_IMAGE_PIXELS = 1024 * 1024 * 500;
 #else
 const unsigned int MAX_IMAGE_PIXELS = 1024 * 1024 * 100;
 #endif
