@@ -36,7 +36,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | **libjpeg-turbo** | 2.1.91 | **3.2.0** | メジャーバージョンアップ、パフォーマンス改善、TurboJPEG メモリリーク修正 |
 | **libpng-apng** | 1.6.40 | **1.6.54** | セキュリティ修正（CVE-2026-22695, CVE-2026-22801） |
 | **zlib** | 1.3 | **1.3.1.2** | マイナー更新 |
-| **libwebp** | 1.3.2 | **1.6.0** | AVX2/SSE2 最適化追加 |
+| **libwebp** | 1.3.2 | **1.6.0** | AVX2/SSE2 最適化追加。静的 lib を実際に再ビルド（それまで 1.3.2 のまま出荷） |
 | **libjxl** | 0.9-snapshot | **0.12.0** | CVE 4 件修正、デコード性能改善 |
 | **brotli**（libjxl 同梱） | 1.0.9 | **1.2.1** | CVE-2026-111497（復号時のバッファオーバーフロー）修正 |
 | **libheif** | 1.19.8 | **1.23.7** | CVE 修正多数（1.23.2〜1.23.3 で critical 3 件を含む）、1.23.4〜1.23.7 で advisory 多数修正（グリッドデコードのデッドロック、iref 再帰、unci 越境読み取りなど）、unci 読み込み高速化 |
