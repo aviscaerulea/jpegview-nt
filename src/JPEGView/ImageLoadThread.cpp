@@ -1108,9 +1108,6 @@ void CImageLoadThread::ProcessReadRAWRequest(CRequest * request) {
 			if (fullsize == 2 || fullsize == 3) {
 				request->Image = RawReader::ReadImage(request->FileName, bOutOfMemory, fullsize == 2);
 			}
-			if (request->Image == NULL && fullsize == 2) {
-				request->Image = CReaderRAW::ReadRawImage(request->FileName, bOutOfMemory);
-			}
 			if (request->Image == NULL) {
 				request->Image = RawReader::ReadImage(request->FileName, bOutOfMemory, fullsize == 0 || fullsize == 3);
 			}
@@ -1120,12 +1117,12 @@ void CImageLoadThread::ProcessReadRAWRequest(CRequest * request) {
 		SetErrorMode(nPrevErrorMode);
 #else
 		fullsize = fullsize == 1;
-#endif
 
-		// Try with dcraw_mod
+		// Try with dcraw_mod (WINXP only: dcraw is unmaintained and has known memory-safety bugs such as CVE-2018-19655)
 		if (request->Image == NULL && fullsize != 1 && fullsize != 2) {
 			request->Image = CReaderRAW::ReadRawImage(request->FileName, bOutOfMemory);
 		}
+#endif
 	} catch (...) {
 		delete request->Image;
 		request->Image = NULL;
