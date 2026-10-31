@@ -96,6 +96,7 @@ Key bindings are changed in `KeyMap.txt`, located in the same folder.
 - Only a 64-bit build is distributed; no 32-bit build and no MSI installer
 - The application will not start on a CPU without AVX2 support
 - The executable is not code-signed, so SmartScreen shows a warning on first launch
+- Photos and other images embedded in an SVG are not shown, for security reasons
 - The bundled documentation (`doc` folder) is from upstream and does not cover this fork's changes
 
 ## License

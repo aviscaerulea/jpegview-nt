@@ -9,6 +9,7 @@
 #include <zlib.h>
 
 // SVGZ (gzip 圧縮 SVG) を展開
+// 展開後のサイズは非圧縮 SVG と同じ MAX_SVG_FILE_SIZE を上限とし、超えた場合と gzip が不正な場合は NULL を返す
 unsigned char* SvgReader::DecompressSvgz(const void* data, int size, unsigned long& outSize) {
 	if (size < 2) return NULL;
 
@@ -19,8 +20,8 @@ unsigned char* SvgReader::DecompressSvgz(const void* data, int size, unsigned lo
 		return NULL;
 	}
 
-	// 展開先バッファ確保（入力の 20 倍を初期サイズと仮定）
-	unsigned long bufferSize = size * 20;
+	// 展開先バッファ確保（入力の 20 倍を初期サイズと仮定し、上限で頭打ちにする）
+	unsigned long bufferSize = min((unsigned long)size * 20, (unsigned long)MAX_SVG_FILE_SIZE);
 	unsigned char* buffer = new unsigned char[bufferSize];
 
 	z_stream stream = {};
@@ -52,16 +53,45 @@ unsigned char* SvgReader::DecompressSvgz(const void* data, int size, unsigned lo
 			return NULL;
 		}
 
-		// バッファ不足の場合は拡張
-		if (stream.avail_out == 0) {
-			unsigned long newSize = bufferSize * 2;
-			unsigned char* newBuffer = new unsigned char[newSize];
-			memcpy(newBuffer, buffer, bufferSize);
+		// 出力に空きを残して止まったときは、入力が途中で切れている
+		if (stream.avail_out != 0) {
+			inflateEnd(&stream);
 			delete[] buffer;
-			buffer = newBuffer;
-			stream.next_out = buffer + bufferSize;
-			stream.avail_out = bufferSize;
-			bufferSize = newSize;
+			return NULL;
+		}
+
+		// バッファ不足の場合は上限まで拡張し、上限を超える SVGZ は拒否する
+		if (bufferSize >= MAX_SVG_FILE_SIZE) {
+			inflateEnd(&stream);
+			delete[] buffer;
+			return NULL;
+		}
+		unsigned long newSize = min(bufferSize * 2, (unsigned long)MAX_SVG_FILE_SIZE);
+		unsigned char* newBuffer = new unsigned char[newSize];
+		memcpy(newBuffer, buffer, bufferSize);
+		delete[] buffer;
+		buffer = newBuffer;
+		stream.next_out = buffer + bufferSize;
+		stream.avail_out = newSize - bufferSize;
+		bufferSize = newSize;
+	}
+}
+
+// <image> 要素を描画対象から外す
+// lunasvg は <image> の href を data: 以外ならそのままファイルとして開き（UNC パスなら SMB 接続で NTLM 認証情報を送出する）、
+// data: なら同梱 stb_image でデコードする（GIF などに既知の脆弱性がある）。
+// タグ名を同じ長さの未知の要素名 "<_mage" へ置き換え、lunasvg に読み込ませない。
+void SvgReader::DisableImageElements(char* data, size_t size) {
+	static const char tag[] = "<image";
+	const size_t tagLen = sizeof(tag) - 1;
+	for (size_t i = 0; i + tagLen < size; i++) {
+		if (memcmp(data + i, tag, tagLen) != 0) {
+			continue;
+		}
+		// 要素名の直後は空白、'/'、'>' のいずれか（<imageFoo などの別名は対象外）
+		char next = data[i + tagLen];
+		if (next == ' ' || next == '\t' || next == '\r' || next == '\n' || next == '/' || next == '>') {
+			data[i + 1] = '_';
 		}
 	}
 }
@@ -95,7 +125,7 @@ void SvgReader::CalculateFitSize(float svgWidth, float svgHeight,
 }
 
 void* SvgReader::ReadImage(int& width, int& height, int& bpp,
-	bool& outOfMemory, const void* buffer, int sizebytes)
+	bool& outOfMemory, void* buffer, int sizebytes)
 {
 	// フォールバック用日本語フォントの初期化（初回のみ）
 	static bool fontsInitialized = false;
@@ -140,7 +170,7 @@ void* SvgReader::ReadImage(int& width, int& height, int& bpp,
 		return NULL;
 	}
 
-	const char* svgData = (const char*)buffer;
+	char* svgData = (char*)buffer;
 	int svgSize = sizebytes;
 	unsigned char* decompressedData = NULL;
 
@@ -148,9 +178,11 @@ void* SvgReader::ReadImage(int& width, int& height, int& bpp,
 	unsigned long decompressedSize = 0;
 	decompressedData = DecompressSvgz(buffer, sizebytes, decompressedSize);
 	if (decompressedData != NULL) {
-		svgData = (const char*)decompressedData;
+		svgData = (char*)decompressedData;
 		svgSize = decompressedSize;
 	}
+
+	DisableImageElements(svgData, svgSize);
 
 	// SVG パース
 	auto document = lunasvg::Document::loadFromData(svgData, svgSize);
