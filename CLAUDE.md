@@ -43,7 +43,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | **libde265** | 1.0.16 | **1.1.3** | CVE 8 件修正、x86 デコード約 8% 高速化、民生機 HEIF の VUI 不正値で SPS を拒否する回帰を修正、10bit 超 4:2:0 の未初期化ヒープ出力を修正 |
 | **libavif** | 1.3.0 | **1.4.2** | 堅牢性修正、16bit AVIF 対応 |
 | **dav1d** | 1.5.1 | **1.5.4** | マルチスレッドスケジューリング改善 |
-| **LibRaw** | 0.21.1 | **0.22.2** | DNG 1.7 対応追加、TALOS 報告 6 件修正 |
+| **LibRaw** | 0.21.1 | **0.22.3** | DNG 1.7 対応追加、TALOS 報告 6 件修正、CVE-2026-88387 ほかハードニング修正 |
 | **lcms2** | 2.15 | **2.19.1** | セキュリティ修正含む、CMake ビルド対応 |
 | **lunasvg** | - | **（静的リンク）** | SVG レンダリングライブラリ（plutovg + zlib） |
 
