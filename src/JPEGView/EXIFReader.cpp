@@ -448,6 +448,11 @@ CEXIFReader::CEXIFReader(void* pApp1Block, EImageFormat eImageFormat)
 			if (pTagOffsetSOI != NULL && pTagJPEGLen != NULL) {
 				uint32 nOffsetSOI = ReadLongTag(pTagOffsetSOI, bLittleEndian);
 				uint32 nJPEGBytes = ReadLongTag(pTagJPEGLen, bLittleEndian);
+				// The thumbnail must lie inside the APP1 block; saving rebuilds the EXIF block from this length
+				if ((unsigned __int64)nOffsetSOI + nJPEGBytes > (unsigned __int64)(nApp1Size - 10)) {
+					EXIFTrace("[EXIF] thumbnail range out of bounds -> return");
+					return;
+				}
 				uint8* pSOI = pTIFFHeader + nOffsetSOI;
 				EXIFTrace("[EXIF] thumbnail SOI rel_offset=%u  nJPEGBytes=%u  pSOI-app1=%td  app1Size=%d",
 					nOffsetSOI, nJPEGBytes, pSOI - m_pApp1, nApp1Size);
