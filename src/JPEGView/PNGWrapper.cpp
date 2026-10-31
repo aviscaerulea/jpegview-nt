@@ -123,6 +123,12 @@ void BlendOver(unsigned char** rows_dst, unsigned char** rows_src, unsigned int 
 void* PngReader::ReadNextFrame(void** exif_chunk, png_uint_32* exif_size)
 {
 	unsigned int j;
+	// libpng reports decoding errors by longjmp; the jmp_buf set in BeginReading belongs to a frame that has already returned
+	if (setjmp(png_jmpbuf(cache.png_ptr)))
+	{
+		DeleteCacheInternal(true);
+		return NULL;
+	}
 	if (exif_chunk != NULL && exif_size != NULL) {
 		png_get_eXIf_1(cache.png_ptr, cache.info_ptr, exif_size, (png_bytep*)exif_chunk);
 	}
@@ -346,8 +352,15 @@ void* PngReader::ReadImage(int& width,
 	unsigned int exif_size = 0;
 	bool read_two = cache.frame_index < cache.first;
 	void* pixels = ReadNextFrame(&exif, &exif_size);
-	if (pixels && read_two)
+	if (pixels && read_two) {
+		free(pixels);
 		pixels = ReadNextFrame(&exif, &exif_size);
+	}
+	// On a decoding error ReadNextFrame has already freed the libpng structures that exif points into
+	if (pixels == NULL) {
+		exif = NULL;
+		exif_size = 0;
+	}
 	
 	width = cache.width;
 	height = cache.height;
