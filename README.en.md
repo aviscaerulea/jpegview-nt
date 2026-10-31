@@ -35,7 +35,7 @@ For the full list of supported camera models, see [LibRaw supported cameras](htt
 | --- | --- |
 | Formats | Added SVG/SVGZ display. HEIC falls back to the built-in Windows decoder when decoding fails |
 | Performance | Enabled AVX2 instructions, raised the parallel processing limit to 64 threads, and sped up memory allocation |
-| Dependencies | Updated libjpeg-turbo, libpng, libwebp, libjxl, libheif, LibRaw, and others to their latest versions |
+| Dependencies | Updated libjpeg-turbo, libwebp, libjxl, libheif, LibRaw, and others to their latest versions |
 
 ## Installation
 

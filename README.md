@@ -35,7 +35,7 @@ JPEGView-nt は、Windows 向けの軽量で高速な画像ビューアです。
 | --- | --- |
 | 表示形式 | SVG/SVGZ の表示に対応。HEIC は読み込みに失敗すると Windows 標準の機能で再試行 |
 | 高速化 | AVX2 命令の有効化、並列処理の上限を 64 スレッドへ拡大、メモリ確保の高速化 |
-| 依存ライブラリ | libjpeg-turbo、libpng、libwebp、libjxl、libheif、LibRaw などを最新版へ更新 |
+| 依存ライブラリ | libjpeg-turbo、libwebp、libjxl、libheif、LibRaw などを最新版へ更新 |
 
 ## インストール
 

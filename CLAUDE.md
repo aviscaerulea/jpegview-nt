@@ -20,7 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `f6ce1a8` | バージョン表記を fork 版に変更、Copyright に 2026 nikai を追加 |
 | `abc0fc1` | INI ファイルのコメントを日本語化 |
 | `35bc05d` | INI コメントの日本語化改善、デフォルト値変更（IniEditor→system、NavigateWithMouseWheel→true） |
-| `c97922f` | サードパーティライブラリ更新: libjpeg-turbo 3.1.3, libpng 1.6.54 (APNG パッチ対応), zlib 1.3.1.2, libwebp 1.6.0, libjxl 0.11.1, libheif 1.21.2, dav1d 1.5.3, LibRaw 0.22.0, lcms2 2.18 |
+| `c97922f` | サードパーティライブラリ更新: libjpeg-turbo 3.1.3, libpng 1.6.54 (APNG パッチ対応), zlib 1.3.1.2, libwebp 1.6.0, libjxl 0.11.1, libheif 1.21.2, dav1d 1.5.3, LibRaw 0.22.0, lcms2 2.18（libpng、zlib、libwebp、lcms2 は submodule だけの更新で、同梱バイナリは古いままだった。現在の版は下表） |
 | `5715140` | パフォーマンス最適化: スレッド数拡大（16→64）、AVIF デコーダ最適化、mimalloc 統合 |
 | `d2da9ca` | HEIF デコーダのスレッド並列化追加: libheif の set_max_decoding_threads API で INI 設定の CPUCoresUsed を使用 |
 | `86f89af` | CPU コア数検出を論理コア数（ハイパースレッディング含む）に変更: ProcessorMask ビットカウントで論理プロセッサ数を自動検出 |
@@ -31,11 +31,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### サードパーティライブラリ バージョン比較
 
-| ライブラリ | フォーク元 | 現在 | 主な変更内容 |
+| ライブラリ | フォーク元 | 現在（同梱バイナリ） | 主な変更内容 |
 |---|---|---|---|
 | **libjpeg-turbo** | 2.1.91 | **3.2.0** | メジャーバージョンアップ、パフォーマンス改善、TurboJPEG メモリリーク修正 |
-| **libpng-apng** | 1.6.40 | **1.6.54** | セキュリティ修正（CVE-2026-22695, CVE-2026-22801） |
-| **zlib** | 1.3 | **1.3.1.2** | マイナー更新 |
+| **libpng-apng** | 1.6.40 | **1.6.40** | 未更新。submodule は 1.6.54 だが、1.6.54 と 1.6.58 は APNG パッチを当てて再ビルドすると APNG が読めなくなるため、同梱の静的 lib は 1.6.40 のまま |
+| **zlib** | 1.3 | **1.3** | 未更新（libpng と同じビルドで作る静的 lib のため）。submodule は 1.3.1.2。1.3.2 は libpng の VS プロジェクト（`Z_SOLO` 定義）でコンパイルできない |
 | **libwebp** | 1.3.2 | **1.6.0** | AVX2/SSE2 最適化追加。静的 lib を実際に再ビルド（それまで 1.3.2 のまま出荷） |
 | **libjxl** | 0.9-snapshot | **0.12.0** | CVE 4 件修正、デコード性能改善 |
 | **brotli**（libjxl 同梱） | 1.0.9 | **1.2.1** | CVE-2026-111497（復号時のバッファオーバーフロー）修正 |
