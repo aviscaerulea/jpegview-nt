@@ -41,8 +41,10 @@ jobs:
 
       - name: Create zip
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $version = "${{ steps.version.outputs.version }}"
+          $version = $env:VERSION
           $tempDir = "out\JPEGView-nt-${version}_x64"
           New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
 
