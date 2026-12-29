@@ -58,6 +58,30 @@ CString TempDir::Write(LPCTSTR name, const Bytes& data) const {
 	return path;
 }
 
+Bytes GrayPsd(int version, unsigned int channels, unsigned int height, unsigned int width, unsigned int compression, const Bytes& data) {
+	Bytes psd = { '8', 'B', 'P', 'S' };
+	auto put = [&psd](unsigned long long value, int size) {
+		for (int i = size - 1; i >= 0; i--) {
+			psd.push_back((unsigned char)(value >> (8 * i)));
+		}
+	};
+	put(version, 2);
+	put(0, 6);
+	put(channels, 2);
+	put(height, 4);
+	put(width, 4);
+	put(8, 2);
+	put(1, 2);
+	put(0, 4);
+	put(0, 4);
+	put(0, 4 * version);
+	put(compression, 2);
+	psd.insert(psd.end(), data.begin(), data.end());
+	// レイヤー長が 0 のとき、製品はレイヤー数の位置で後続を読んで戻るため、その分を足す
+	psd.insert(psd.end(), 16, 0);
+	return psd;
+}
+
 LoadResult Loader::Load(LPCTSTR path, int frame) {
 	CImageProcessingParams processing(0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 	CProcessParams params(640, 480, CSize(1920, 1080), CRotationParams(0), 0, -1.0,

@@ -137,3 +137,11 @@ TEST_CASE("リソース長の壊れた PSD を、短時間で読み終える") {
 	psd[23] = 16;
 	CHECK_FALSE(loader.Load(temp.Write(_T("thumb.psd"), psd)).Image);
 }
+
+TEST_CASE("行バイト数の表が 32 ビットを超える PSB は、読まない") {
+	TempDir temp;
+	Loader loader;
+	// 表の大きさは 32768 × 32768 × 4 で、32 ビットでは 0 になる
+	Bytes psb = GrayPsd(2, 32768, 32768, 64, 1, Bytes(128 * 1024, 0));
+	CHECK_FALSE(loader.Load(temp.Write(_T("table.psb"), psb)).Image);
+}

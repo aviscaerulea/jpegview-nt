@@ -324,7 +324,9 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory)
 		unsigned char* p = (unsigned char*)pBuffer;
 		if (nCompressionMethod == COMPRESSION_RLE) {
 			// Skip byte counts for scanlines
-			p += nHeight * nRealChannels * 2 * nVersion;
+			unsigned long long nTableSize = (unsigned long long)nHeight * nRealChannels * 2 * nVersion;
+			ThrowIf(nTableSize > nImageDataSize);
+			p += nTableSize;
 			unsigned char* pOffset = p;
 			for (unsigned channel = 0; channel < nChannels; channel++) {
 				unsigned rchannel;

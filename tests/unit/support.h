@@ -35,6 +35,9 @@ private:
 	CString m_path;
 };
 
+// レイヤーを持たないグレースケール 8 ビットの PSD。version は 1 が PSD、2 が PSB
+Bytes GrayPsd(int version, unsigned int channels, unsigned int height, unsigned int width, unsigned int compression, const Bytes& data);
+
 // 読み込みの結果
 struct LoadResult {
 	std::unique_ptr<CJPEGImage> Image;
