@@ -60,3 +60,11 @@ TEST_CASE("画像のパスを並べたリストを、行の形や長さによら
 		CHECK(Titles(list) == c.Titles);
 	}
 }
+
+TEST_CASE("MAX_PATH 以上の長いパスの削除は、失敗を返す") {
+	TempDir temp;
+	CDirectoryWatcher watcher(NULL);
+	CFileList list(temp.Write(_T("a.png"), Bytes(1, 0)), watcher, Helpers::FS_FileName, true, true);
+	CString path = temp.Path(CString(_T('a'), 300) + _T(".png"));
+	CHECK_FALSE(list.DeleteFile(path));
+}
