@@ -1,0 +1,12 @@
+[project]
+name = "jpegview-e2e"
+version = "0.0.0"
+description = "JPEGView.exe を見えないデスクトップで操作する E2E テスト"
+requires-python = ">=3.12"
+dependencies = ["pytest>=9", "pytest-timeout>=2.4", "pytest-xdist>=3.8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+addopts = "-n 4 --timeout=120"

@@ -1,0 +1,95 @@
+#include "support.h"
+#include <random>
+#include <stdlib.h>
+
+static std::vector<CString> FixtureNames() {
+	std::vector<CString> names;
+	CFindFile find;
+	for (BOOL found = find.FindFile(FixturePath(_T("*"))); found; found = find.FindNextFile()) {
+		if (!find.IsDirectory() && find.GetFileName().Right(3) != _T(".py")) {
+			names.push_back(find.GetFileName());
+		}
+	}
+	return names;
+}
+
+static int MutationCount() {
+	const char* value = getenv("JPEGVIEW_TEST_MUTATIONS");
+	return value == NULL ? 8 : atoi(value);
+}
+
+static Bytes Mutate(const Bytes& original, std::mt19937& random) {
+	Bytes data = original;
+	size_t range = random() % 2 == 0 ? min(data.size(), (size_t)512) : data.size();
+	for (int n = 1 + random() % 8; n > 0; n--) {
+		static const unsigned char INTERESTING[] = { 0x00, 0x01, 0x7f, 0x80, 0xff };
+		data[random() % range] = random() % 2 == 0 ? INTERESTING[random() % 5] : (unsigned char)random();
+	}
+	if (random() % 4 == 0) {
+		data.resize(1 + random() % data.size());
+	}
+	return data;
+}
+
+static Bytes BreakFirstChunk(const Bytes& png) {
+	Bytes broken = png;
+	broken[8 + 8] = 0xff;
+	return broken;
+}
+
+TEST_CASE("ヘッダーの壊れた PNG の後も、別のスレッドが PNG を読める") {
+	TempDir temp;
+	CString broken = temp.Write(_T("broken.png"), BreakFirstChunk(ReadBytes(FixturePath(_T("rgb.png")))));
+	Loader first, second;
+	first.Load(broken);
+	LoadResult result = second.Load(FixturePath(_T("rgb.png")));
+	REQUIRE(result.Image);
+	CheckQuadrants(*result.Image, 0, 1.0, 0);
+}
+
+TEST_CASE("途中で切れた WebP の静止画を、不定な画素で表示しない") {
+	TempDir temp;
+	Loader loader;
+	Bytes data = ReadBytes(FixturePath(_T("lossy.webp")));
+	data.resize(data.size() / 2);
+	CHECK_FALSE(loader.Load(temp.Write(_T("cut.webp"), data)).Image);
+}
+
+TEST_CASE("寸法に対してデータの足りない TGA を、短時間で読み終える") {
+	TempDir temp;
+	Loader loader;
+	for (unsigned char type : { 2, 10 }) {
+		CAPTURE((int)type);
+		Bytes tga = { 0, 0, type, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xe8, 0x03, 16, 0x20, 0, 0 };
+		loader.Load(temp.Write(_T("short.tga"), tga));
+	}
+}
+
+TEST_CASE("空のファイルと 1 バイトのファイルを読んでも異常終了しない") {
+	TempDir temp;
+	Loader loader;
+	for (const CString& name : FixtureNames()) {
+		CAPTURE(ToUtf8(name));
+		CHECK_FALSE(loader.Load(temp.Write(name, Bytes())).Image);
+		CHECK_FALSE(loader.Load(temp.Write(name, Bytes(1, 0xff))).Image);
+	}
+}
+
+TEST_CASE("壊れた画像を読んでも異常終了せず、続けて正常な画像を読める") {
+	TempDir temp;
+	Loader loader;
+	int count = MutationCount();
+	const char* seed = getenv("JPEGVIEW_TEST_SEED");
+	for (const CString& name : FixtureNames()) {
+		CAPTURE(ToUtf8(name));
+		Bytes original = ReadBytes(FixturePath(name));
+		std::mt19937 random(seed == NULL ? 1 : atoi(seed));
+		for (int n = 0; n < count; n++) {
+			CString path = temp.Write(name, Mutate(original, random));
+			loader.Load(path, n % 3);
+			loader.Release(path);
+		}
+		LoadResult result = loader.Load(FixturePath(name));
+		CHECK_UNARY(result.Image != nullptr);
+	}
+}

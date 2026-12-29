@@ -33,19 +33,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 | ライブラリ | フォーク元 | 現在（同梱バイナリ） | 主な変更内容 |
 |---|---|---|---|
-| **libjpeg-turbo** | 2.1.91 | **3.2.0** | メジャーバージョンアップ、パフォーマンス改善、TurboJPEG メモリリーク修正 |
-| **libpng-apng** | 1.6.40 | **1.6.40** | 未更新。submodule は 1.6.54 だが、1.6.54 と 1.6.58 は APNG パッチを当てて再ビルドすると APNG が読めなくなるため、同梱の静的 lib は 1.6.40 のまま |
-| **zlib** | 1.3 | **1.3** | 未更新（libpng と同じビルドで作る静的 lib のため）。submodule は 1.3.1.2。1.3.2 は libpng の VS プロジェクト（`Z_SOLO` 定義）でコンパイルできない |
+| **libjpeg-turbo** | 2.1.91 | **3.2.2** | メジャーバージョンアップ、パフォーマンス改善、TurboJPEG メモリリーク修正 |
+| **libpng-apng** | 1.6.40 | **1.6.59** | CVE 修正多数。APNG パッチは 1.6.59 用。lib と `include/png.h` は必ず同じビルドのものを置く（`PNG_INFO_acTL` の値がずれると APNG が読めなくなる） |
+| **zlib** | 1.3 | **1.4** | libpng と同じスクリプトで静的 lib をビルド |
 | **libwebp** | 1.3.2 | **1.6.0** | AVX2/SSE2 最適化追加。静的 lib を実際に再ビルド（それまで 1.3.2 のまま出荷） |
-| **libjxl** | 0.9-snapshot | **0.12.0** | CVE 4 件修正、デコード性能改善 |
-| **brotli**（libjxl 同梱） | 1.0.9 | **1.2.1** | CVE-2026-111497（復号時のバッファオーバーフロー）修正 |
+| **libjxl** | 0.9-snapshot | **0.13.0** | CVE 修正、デコード性能改善 |
+| **brotli**（libjxl 同梱） | 1.0.9 | **1.2.1** | CVE-2026-111497（復号時のバッファオーバーフロー）修正。libjxl `v0.13.0` の submodule 定義どおり |
 | **libheif** | 1.19.8 | **1.23.7** | CVE 修正多数（1.23.2〜1.23.3 で critical 3 件を含む）、1.23.4〜1.23.7 で advisory 多数修正（グリッドデコードのデッドロック、iref 再帰、unci 越境読み取りなど）、unci 読み込み高速化 |
 | **libde265** | 1.0.16 | **1.1.3** | CVE 8 件修正、x86 デコード約 8% 高速化、民生機 HEIF の VUI 不正値で SPS を拒否する回帰を修正、10bit 超 4:2:0 の未初期化ヒープ出力を修正 |
-| **libavif** | 1.3.0 | **1.4.2** | 堅牢性修正、16bit AVIF 対応 |
-| **dav1d** | 1.5.1 | **1.5.4** | マルチスレッドスケジューリング改善 |
+| **libavif** | 1.3.0 | **1.4.2** | 堅牢性修正、16bit AVIF 対応。dav1d は `-DAVIF_CODEC_DAV1D=SYSTEM` で組み込む（`ON` は無言でデコーダなしになり、AVIF アニメーションが動かない） |
+| **dav1d** | 1.5.1 | **1.5.5** | マルチスレッドスケジューリング改善 |
 | **LibRaw** | 0.21.1 | **0.22.3** | DNG 1.7 対応追加、TALOS 報告 6 件修正、CVE-2026-88387 ほかハードニング修正 |
-| **lcms2** | 2.15 | **2.19.1** | セキュリティ修正含む、CMake ビルド対応 |
-| **lunasvg** | - | **（静的リンク）** | SVG レンダリングライブラリ（plutovg + zlib） |
+| **lcms2** | 2.15 | **2.20** | セキュリティ修正含む、CMake ビルド対応 |
+| **lunasvg** | - | **3.5.0** | SVG レンダリングライブラリ（静的リンク、x64 のみ） |
+| **plutovg** | - | **1.3.3** | lunasvg の描画部。確保サイズの桁あふれ修正のため、lunasvg 同梱の版でなく単独の submodule を使う |
 
 ## ビルド
 
@@ -60,14 +61,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 サードパーティライブラリの再ビルドが必要な場合は `extras/scripts/build-*.bat` を使用する。NASM、CMake、Python、meson、ninja が必要。
 
-**libjxl を再ビルドする前に、同梱の brotli を `v1.2.1` へ checkout すること。** libjxl `v0.12.0` の submodule 定義は brotli `v1.2.0`（CVE-2026-111497 の影響を受けるバージョン）を指すため、`git submodule update --recursive` を実行すると brotli が影響を受けるバージョンに戻る。`build-libjxl.bat` は brotli のバージョンを切り替えない。
-
-```bash
-git -C extras/third_party/libjxl/third_party/brotli fetch origin tag v1.2.1 --no-tags
-git -C extras/third_party/libjxl/third_party/brotli checkout v1.2.1
-```
-
-この checkout で親リポジトリの libjxl submodule に変更が出るが、libjxl submodule は上流 libjxl のコミットを指し brotli の変更を記録できないため、コミットしない（コミットするのは再ビルドした DLL だけ）。
+静的 lib（`/MT`）は `/GL` を付けずにビルドする。VS2026 の `/GL` 付き lib は、リリースに使う v143 のリンカで読めない。同梱物の版は、文書でなく lib や DLL の中の版文字列で確かめる。
 
 **重要**: ビルドコマンドは**必ずソリューションファイル（`src/JPEGView.sln`）を指定**すること。プロジェクトファイル（`src/JPEGView/JPEGView.vcxproj`）を直接ビルドすると、`$(SolutionDir)` マクロが正しく展開されず、ポストビルドイベントで「指定されたパスが見つかりません」エラーが発生する。
 
@@ -82,9 +76,25 @@ pwsh -Command "Enable-VSDev; msbuild src/JPEGView.sln /p:Configuration=Release /
 
 ```bash
 task clean                                    # ビルド出力と中間ファイルを削除
-task build                                    # Release|x64 リビルド
+task build                                    # Release|x64 リビルド（v145）
+task test                                     # 単体テストと E2E テスト（変更のある分だけビルドしてから実行）
 task release VERSION=1.3.46.0-20260215.1      # フルリリース（release.ps1 を実行）
 ```
+
+## テスト
+
+| 種類 | 場所 | 確かめること |
+|---|---|---|
+| 単体（doctest） | `tests/unit/` | 製品のソースを直接ビルドし、デコード、壊れた画像、EXIF、保存、拡大縮小、ファイル一覧を確かめる |
+| E2E（pytest） | `tests/e2e/` | 見えないデスクトップで実物の `JPEGView.exe` を起動し、キー操作の結果を画面の画素とタイトルで確かめる |
+
+- 実行：`task test`、`task test:unit`、`task test:e2e`。CI は `.github/workflows/test.yml`
+- 画像は `tests/fixtures/fixtures-generate.py` が作る。160x120 を 4 分割し、左上から赤、緑、青、黄で塗る
+- E2E は exe 一式を一時フォルダーへ写して専用の INI で動かすため、利用者の設定、パラメータ DB、起動中の JPEGView に影響しない
+- 壊れた画像の単体テストは画像を乱数で壊す。`JPEGVIEW_TEST_MUTATIONS`（1 画像あたりの回数）と `JPEGVIEW_TEST_SEED` で増やせる
+- メモリ破壊の検査は `/p:Asan=true` でビルドする（VS の AddressSanitizer コンポーネントが必要）
+- 応答しなくなったデコードは、単体テストが 30 秒、E2E が 20 秒で失敗にする
+- 切り替え中に届いたキーは製品が捨てるため、E2E のキー送信は前の処理の終了を待ってから行う
 
 ### mimalloc 統合
 
@@ -212,6 +222,8 @@ Windows Template Library (WTL) ベース。`Panel` / `PanelMgr` による UI パ
 ### スレッドモデル
 
 - `ImageLoadThread`（`CWorkThread` 派生）で非同期画像読み込み
+- アニメーションのデコーダは `ImageLoadThread` ごとに 1 つ持ち、スレッド間で共有しない。`JPEGProvider` は同じファイルの要求を同じスレッドへ割り当てる
+- 終了時に 10 秒待っても止まらないスレッドは、オブジェクトを解放せずプロセスの終了に任せる
 - `ProcessingThreadPool` で物理コア数分の並列画像処理（上限 64、INI で設定可能）
 - AVIF デコーダのスレッド数も INI 設定値を使用（`CPUCoresUsed`）
 - HEIF デコーダのタイル並列数も INI 設定値を使用（`CPUCoresUsed`。C++ ラッパから消えた設定 API を C API `heif_context_set_max_decoding_threads` で呼ぶ）

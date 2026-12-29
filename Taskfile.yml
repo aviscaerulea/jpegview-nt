@@ -5,6 +5,7 @@ vars:
   CONFIG: Release
   PLATFORM: x64
   OUT_DIR: src/JPEGView/bin/x64/Release
+  TOOLSET_ARGS: /p:PlatformToolset=v145
 
 tasks:
   clean:
@@ -16,8 +17,41 @@ tasks:
 
   build:
     desc: Release|x64 ビルド
+    env:
+      MSBUILD_TARGET: '{{.TARGET | default "WICLoader:Rebuild;JPEGView:Rebuild"}}'
+      MSBUILD_ARGS: "{{.TOOLSET_ARGS}}"
     cmds:
       - 'cmd /c "{{.ROOT_DIR}}\build.bat" {{.SLN}} {{.CONFIG}} {{.PLATFORM}}'
+
+  test:
+    desc: 単体テストと E2E テストを実行
+    cmds:
+      - task: test:unit
+      - task: test:e2e
+
+  test:unit:
+    desc: 単体テストをビルドして実行（引数は doctest に渡す）
+    deps: [test:app]
+    cmds:
+      - 'cmd /c "{{.ROOT_DIR}}\build.bat" tests/unit/JPEGViewTests.vcxproj {{.CONFIG}} {{.PLATFORM}}'
+      - '"{{.ROOT_DIR}}\tests\out\unit\JPEGViewTests.exe" {{.CLI_ARGS}}'
+    env:
+      MSBUILD_TARGET: Build
+
+  test:e2e:
+    desc: 実物の JPEGView.exe を見えないデスクトップで操作する E2E テストを実行（引数は pytest に渡す）
+    deps: [test:app]
+    dir: tests/e2e
+    cmds:
+      - uv run pytest {{.CLI_ARGS}}
+
+  test:app:
+    desc: テスト対象の JPEGView を、変更のある分だけビルド
+    run: once
+    cmds:
+      - task: build
+        vars:
+          TARGET: WICLoader;JPEGView
 
   release:
     desc: "リリース（VERSION 必須。例: task release VERSION=1.3.46.0-20260215.1）"

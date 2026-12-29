@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+# vim: set ft=python ff=unix fenc=utf-8 ts=4 sw=4 sts=4 et :
+# ==================================================
+# 表示、移動、終了の E2E テスト
+# 画像は 160x120 を 4 分割し、左上から赤、緑、青、黄で塗ってある。
+#
+# 引数: なし（pytest から実行する）
+# ==================================================
+
+import pytest
+
+from conftest import FIXTURE_DIR
+from desktop import VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RIGHT
+
+RED, GREEN, BLUE, YELLOW = COLORS = [(200, 30, 30), (30, 160, 60), (30, 60, 200), (230, 210, 40)]
+QUADRANT_CENTERS = [(-40, -30), (40, -30), (-40, 30), (40, 30)]
+
+STILL_IMAGES = [
+    "baseline.jpg", "progressive.jpg", "exif-rotated.jpg", "rgb.png", "palette.png", "static.gif",
+    "rgb24.bmp", "palette8.bmp", "lzw.tif", "raw.tga", "rle.tga", "rle.psd", "rgb.qoi", "lossy.webp", "lossless.webp",
+    "still.jxl", "still.avif", "still.heic", "lossless.jxr", "bayer.dng", "plain.svg", "plain.svgz",
+]
+ANIMATIONS = ["animated.png", "animated-default-image.png", "animated.gif", "animated.webp", "animated.jxl", "animated.avif"]
+CORRUPTIBLE = sorted(path.name for path in FIXTURE_DIR.iterdir() if path.suffix != ".py")
+
+
+def matches(actual, expected, tolerance):
+    return all(abs(a - e) <= tolerance for a, e in zip(sum(actual, ()), sum(expected, ())))
+
+
+def wait_colors(app, expected, tolerance=20):
+    app.wait_until(
+        lambda: f"4 区画が {expected}（今は {app.colors(QUADRANT_CENTERS)}）",
+        lambda: matches(app.colors(QUADRANT_CENTERS), expected, tolerance),
+    )
+
+
+@pytest.mark.parametrize("name", STILL_IMAGES)
+def test_画像を開くと元の色で表示し_Escape_で終了する(launch, folder, name):
+    app = launch(folder(name))
+    app.wait_title(name)
+    wait_colors(app, COLORS, tolerance=40 if name == "bayer.dng" else 20)
+    assert app.quit() == 0
+
+
+def wait_all_frames(app):
+    for shift in range(3):
+        wait_colors(app, COLORS[shift:] + COLORS[:shift])
+
+
+@pytest.mark.parametrize("name", ANIMATIONS)
+def test_アニメーションを自動で再生し_Escape_の_1_回目で止めて_2_回目で終了する(launch, folder, name):
+    app = launch(folder(name))
+    app.wait_title(name)
+    wait_all_frames(app)
+    app.press(VK_ESCAPE)
+    assert app.quit() == 0
+
+
+def test_アニメーションの並ぶフォルダーを移動しても_どれも全フレームを再生する(launch, folder):
+    paths = [folder(name, f"{i}{FIXTURE_DIR.joinpath(name).suffix}") for i, name in enumerate(ANIMATIONS)]
+    app = launch(paths[0])
+    for path in paths:
+        app.wait_title(path.name)
+        wait_all_frames(app)
+        app.press(VK_RIGHT)
+    app.wait_title(paths[0].name)
+    app.press(VK_ESCAPE)
+    assert app.quit() == 0
+
+
+def test_左右のキーで前後の画像へ移動し_末尾の次は先頭に戻る(launch, folder):
+    first = folder("rgb.png", "1.png")
+    folder("lossy.webp", "2.webp")
+    folder("still.jxl", "10.jxl")
+    app = launch(first)
+    app.wait_title("1.png")
+    for key, name in [(VK_RIGHT, "2.webp"), (VK_RIGHT, "10.jxl"), (VK_RIGHT, "1.png"), (VK_LEFT, "10.jxl")]:
+        app.press(key)
+        app.wait_title(name)
+        wait_colors(app, COLORS)
+    assert app.quit() == 0
+
+
+def test_下キーで時計回りに_90_度回転する(launch, folder):
+    app = launch(folder("rgb.png"))
+    wait_colors(app, COLORS)
+    app.press(VK_DOWN)
+    wait_colors(app, [BLUE, RED, YELLOW, GREEN])
+    assert app.quit() == 0
+
+
+def break_header(path):
+    data = bytearray(path.read_bytes())
+    data[16] = 0xFF
+    path.write_bytes(data)
+    return path
+
+
+def press_and_leave(app, key, name):
+    """name の画像から移動する。読めない画像では、移動先のファイル名がタイトルに出ない"""
+    app.press(key)
+    app.wait_until(lambda: f"タイトルから {name} が消える（今は {app.title()!r}）", lambda: name not in app.title())
+
+
+def test_ヘッダーの壊れた_PNG_を開いても_Escape_で終了する(launch, folder):
+    app = launch(break_header(folder("rgb.png", "broken.png")))
+    app.wait_until(lambda: "ウィンドウの表示", app.title)
+    assert app.quit() == 0
+
+
+def test_ヘッダーの壊れた_PNG_が同じフォルダーにあっても移動と終了ができる(launch, folder):
+    first = folder("rgb.png", "1.png")
+    break_header(folder("rgb.png", "2.png"))
+    folder("animated.png", "3.png")
+    folder("still.jxl", "4.jxl")
+    app = launch(first)
+    wait_colors(app, COLORS)
+    press_and_leave(app, VK_RIGHT, "1.png")
+    app.press(VK_RIGHT)
+    app.wait_title("3.png")
+    app.press(VK_RIGHT)
+    app.wait_title("4.jxl")
+    wait_colors(app, COLORS)
+    assert app.quit() == 0
+
+
+@pytest.mark.parametrize("name", CORRUPTIBLE)
+def test_途中で切れた画像を通り過ぎて次の画像を表示する(launch, folder, name):
+    first = folder("rgb.png", "1.png")
+    broken = folder(name, f"2{FIXTURE_DIR.joinpath(name).suffix}")
+    data = broken.read_bytes()
+    broken.write_bytes(data[:len(data) // 2])
+    folder("still.jxl", "3.jxl")
+    app = launch(first)
+    wait_colors(app, COLORS)
+    press_and_leave(app, VK_RIGHT, "1.png")
+    app.press(VK_RIGHT)
+    app.wait_title("3.jxl")
+    wait_colors(app, COLORS)
+    assert app.quit() == 0

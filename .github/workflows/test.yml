@@ -1,0 +1,44 @@
+# vim: set ft=yaml fenc=utf-8 ff=unix sw=2 ts=2 et :
+name: Test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit and E2E tests (x64)
+    # Same image and toolset as release.yml, so that the tests cover the released build
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Initialize WTL submodule
+        uses: ./.github/actions/wtl-submodule
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Build JPEGView
+        shell: cmd
+        env:
+          MSBUILD_TARGET: "WICLoader;JPEGView"
+        run: build.bat src\JPEGView.sln Release x64
+
+      - name: Build unit tests
+        shell: cmd
+        env:
+          MSBUILD_TARGET: Build
+        run: build.bat tests\unit\JPEGViewTests.vcxproj Release x64
+
+      - name: Run unit tests
+        run: tests\out\unit\JPEGViewTests.exe
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Run E2E tests
+        working-directory: tests/e2e
+        run: uv run pytest

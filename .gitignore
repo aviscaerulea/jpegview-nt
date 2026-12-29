@@ -59,3 +59,9 @@ release-notes.txt
 **/*.local.*
 .task/
 .clasp.json
+
+# Test outputs
+tests/out/
+tests/e2e/.venv/
+__pycache__/
+.pytest_cache/

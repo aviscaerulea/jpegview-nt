@@ -5,4 +5,4 @@ for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio
 call "%VS_PATH%\Common7\Tools\VsDevCmd.bat"
 if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
 if "%MSBUILD_TARGET%"=="" set MSBUILD_TARGET=Rebuild
-msbuild %1 /p:Configuration=%2 /p:Platform=%3 /t:%MSBUILD_TARGET% /m:8 /v:minimal /nologo
+msbuild %1 /p:Configuration=%2 /p:Platform=%3 /t:%MSBUILD_TARGET% /m:8 /v:minimal /nologo %MSBUILD_ARGS%
