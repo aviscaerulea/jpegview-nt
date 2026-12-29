@@ -103,6 +103,10 @@ public:
 	// Writes to the APP1 block passed in constructor.
 	void WriteImageOrientation(int nOrientation);
 	
+	// Gets the number of bytes the APP1 block grows by when updating the JPEG compressed thumbnail
+	// nNewThumbLen: Length of the new thumbnail JPEG stream, including SOI
+	int GetThumbnailLenCorrection(int nNewThumbLen);
+
 	// Updates an existing JPEG compressed thumbnail image by given JPEG stream (SOI stripped)
 	// Writes to the APP1 block passed in constructor. Make sure that enough memory is allocated for this APP1
 	// block to hold the additional thumbnail data.
@@ -114,6 +118,10 @@ public:
 public:
 	// unknown double value
 	static double UNKNOWN_DOUBLE_VALUE;
+
+private:
+	// Returns if the TIFF data ends with the JPEG thumbnail
+	bool IsThumbnailAtEnd();
 
 private:
 	CString m_sModel;

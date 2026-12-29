@@ -1,6 +1,7 @@
 #include "support.h"
 #include "EXIFReader.h"
 #include "Helpers.h"
+#include "SaveImage.h"
 
 static void Append(Bytes& data, unsigned int value, int size) {
 	for (int i = 0; i < size; i++) {
@@ -177,5 +178,59 @@ TEST_CASE("BOM の付いた UNICODE の EXIF ユーザーコメントを、BOM �
 		Bytes block = ExifBlock({ { 0x8769, 4, 1, exifOffset } }, rest);
 		CEXIFReader reader(block.data(), IF_JPEG);
 		CHECK(ToUtf8(reader.GetUserComment()) == ToUtf8(text.c_str()));
+	}
+}
+
+// 機種名と JPEG のサムネイルを持つ APP1 ブロック。機種名の実データはサムネイルの前か後ろに置く
+static Bytes ThumbnailExifBlock(unsigned int thumbLength, bool modelFirst) {
+	const char model[] = "Test Camera";
+	const unsigned int exifOffset = IFD0_OFFSET + IfdSize(2);
+	const unsigned int ifd1Offset = exifOffset + IfdSize(1);
+	const unsigned int dataOffset = ifd1Offset + IfdSize(3);
+	const unsigned int modelOffset = modelFirst ? dataOffset : dataOffset + thumbLength;
+	const unsigned int thumbOffset = modelFirst ? dataOffset + sizeof(model) : dataOffset;
+	// 32x24 の SOF だけを持つサムネイル
+	Bytes thumbnail = { 0xff, 0xd8, 0xff, 0xc0, 0, 0x11, 8, 0, 24, 0, 32 };
+	thumbnail.resize(thumbLength);
+	Bytes rest;
+	AppendIfd(rest, { { 0x9000, 7, 4, 0x30333230 } }, 0);
+	AppendIfd(rest, { { 0x103, 3, 1, 6 }, { 0x201, 4, 1, thumbOffset }, { 0x202, 4, 1, thumbLength } }, 0);
+	if (modelFirst) {
+		rest.insert(rest.end(), model, model + sizeof(model));
+	}
+	rest.insert(rest.end(), thumbnail.begin(), thumbnail.end());
+	if (!modelFirst) {
+		rest.insert(rest.end(), model, model + sizeof(model));
+	}
+	return ExifBlock({ { 0x110, 2, sizeof(model), modelOffset }, { 0x8769, 4, 1, exifOffset } }, rest, ifd1Offset);
+}
+
+TEST_CASE("サムネイルを持つ JPEG を保存しても、ほかの EXIF データを壊さない") {
+	const CImageProcessingParams processing(0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+	struct { LPCTSTR Name; unsigned int ThumbLength; bool ModelFirst; } cases[] = {
+		{ _T("after-small.jpg"), 64, false },
+		{ _T("after-large.jpg"), 20000, false },
+		{ _T("at-end.jpg"), 64, true },
+	};
+	TempDir temp;
+	Loader loader;
+	const Bytes baseline = ReadBytes(FixturePath(_T("baseline.jpg")));
+	for (const auto& c : cases) {
+		CAPTURE(ToUtf8(c.Name));
+		Bytes block = ThumbnailExifBlock(c.ThumbLength, c.ModelFirst);
+		Bytes jpeg = baseline;
+		jpeg.insert(jpeg.begin() + 2, block.begin(), block.end());
+		LoadResult original = loader.Load(temp.Write(c.Name, jpeg));
+		REQUIRE(original.Image);
+		REQUIRE_UNARY(original.Image->GetEXIFReader() != nullptr);
+		REQUIRE(original.Image->GetEXIFReader()->GetThumbnailWidth() == 32);
+		CString path = temp.Path(_T("saved-")) + c.Name;
+		REQUIRE(CSaveImage::SaveImage(path, original.Image.get(), processing, PFLAG_None, true, false, false));
+		LoadResult saved = loader.Load(path);
+		REQUIRE(saved.Image);
+		REQUIRE_UNARY(saved.Image->GetEXIFReader() != nullptr);
+		CHECK(ToUtf8(saved.Image->GetEXIFReader()->GetCameraModel()) == "Test Camera");
+		CHECK(saved.Image->GetEXIFReader()->GetThumbnailWidth() == 160);
+		CheckQuadrants(*saved.Image);
 	}
 }

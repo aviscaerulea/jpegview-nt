@@ -487,14 +487,30 @@ void CEXIFReader::DeleteThumbnail() {
 	}
 }
 
+bool CEXIFReader::IsThumbnailAtEnd() {
+	uint32 nOffsetSOI = ReadLongTag(FindTag(m_pIFD1, m_pLastIFD1, 0x0201, m_bLittleEndian), m_bLittleEndian);
+	uint32 nTIFFSize = m_pApp1[2]*256 + m_pApp1[3] + 2 - 10;
+	return nOffsetSOI + m_nJPEGThumbStreamLen == nTIFFSize;
+}
+
+int CEXIFReader::GetThumbnailLenCorrection(int nNewThumbLen) {
+	return IsThumbnailAtEnd() ? nNewThumbLen - m_nJPEGThumbStreamLen : nNewThumbLen;
+}
+
 void CEXIFReader::UpdateJPEGThumbnail(unsigned char* pJPEGStream, int nStreamLen, int nEXIFBlockLenCorrection, CSize sizeThumb) {
 	if (!m_bHasJPEGCompressedThumbnail) {
 		return;
 	}
 	uint8* pTagOffsetSOI = FindTag(m_pIFD1, m_pLastIFD1, 0x0201, m_bLittleEndian);
 	uint32 nOffsetSOI = ReadLongTag(pTagOffsetSOI, m_bLittleEndian);
+	if (!IsThumbnailAtEnd()) {
+		nOffsetSOI = m_pApp1[2]*256 + m_pApp1[3] + 2 - 10;
+		WriteLongTag(pTagOffsetSOI, nOffsetSOI, m_bLittleEndian);
+	}
 	uint8* pTIFFHeader = m_pApp1 + 10;
 	uint8* pSOI = pTIFFHeader + nOffsetSOI;
+	pSOI[0] = 0xFF;
+	pSOI[1] = 0xD8;
 	memcpy(pSOI + 2, pJPEGStream, nStreamLen);
 
 	uint8* pTagJPEGBytes = FindTag(m_pIFD1, m_pLastIFD1, 0x0202, m_bLittleEndian);

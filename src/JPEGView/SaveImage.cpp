@@ -179,7 +179,7 @@ static void* CompressAndSave(LPCTSTR sFileName, CJPEGImage * pImage,
 				unsigned char* pJPEGThumb = (unsigned char*) TurboJpeg::Compress(pDIBThumb, sizeThumb.cx, sizeThumb.cy, nJPEGThumbStreamLen, bOutOfMemory, 70);
 				if (pJPEGThumb != NULL) {
 					int nThumbJFIFLen = GetJFIFBlockLength(pJPEGThumb);
-					nEXIFBlockLenCorrection = nJPEGThumbStreamLen - nThumbJFIFLen - exifReader.GetJPEGThumbStreamLen();
+					nEXIFBlockLenCorrection = exifReader.GetThumbnailLenCorrection(nJPEGThumbStreamLen - nThumbJFIFLen);
 					if (nEXIFBlockLenCorrection <= cnAdditionalThumbBytes && pImage->GetEXIFDataLength() + nEXIFBlockLenCorrection < 65536) {
 						exifReader.UpdateJPEGThumbnail(pJPEGThumb + 2 + nThumbJFIFLen, nJPEGThumbStreamLen - 2 - nThumbJFIFLen, nEXIFBlockLenCorrection, sizeThumb);
 					} else {
