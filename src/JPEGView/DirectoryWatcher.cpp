@@ -145,7 +145,7 @@ void CDirectoryWatcher::ThreadFunc(void* arg) {
 				// file added or deleted in directory, send message to registered window
 				bSetupNewDirectory = ::FindNextChangeNotification(waitHandles[2]) == FALSE;
 				::PostMessage(thisPtr->m_hTargetWindow, WM_ACTIVE_DIRECTORY_FILELIST_CHANGED, 0, 0);
-				::WaitForSingleObject(thisPtr->m_terminateEvent, 500); // don't flood the window with change notifications
+				::WaitForMultipleObjects(2, waitHandles, FALSE, 500); // don't flood the window with change notifications
 				break;
 			case WAIT_OBJECT_0 + 3:
 				{
@@ -153,7 +153,7 @@ void CDirectoryWatcher::ThreadFunc(void* arg) {
 				bSetupNewDirectory = ::FindNextChangeNotification(waitHandles[3]) == FALSE;
 				
 				// wait a short time, otherwise the file may not be readable yet
-				::WaitForSingleObject(thisPtr->m_terminateEvent, 250);
+				::WaitForMultipleObjects(2, waitHandles, FALSE, 250);
 
 				bool sendMessage = false;
 
@@ -163,7 +163,7 @@ void CDirectoryWatcher::ThreadFunc(void* arg) {
 					bool canReadModificationTime = true;
 					if (!GetLastModificationTime(thisPtr->m_sCurrentFile, fileTime)) {
 						::LeaveCriticalSection(&thisPtr->m_lock);
-						::WaitForSingleObject(thisPtr->m_terminateEvent, 250);
+						::WaitForMultipleObjects(2, waitHandles, FALSE, 250);
 						::EnterCriticalSection(&thisPtr->m_lock);
 						if (!GetLastModificationTime(thisPtr->m_sCurrentFile, fileTime)) {
 							canReadModificationTime = false;
