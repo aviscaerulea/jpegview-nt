@@ -377,7 +377,7 @@ LRESULT CMainDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam
 
 	WatchStartupFolder();
 
-	// intitialize list of files to show with startup file (and folder)
+	// initialize list of files to show with startup file (and folder)
 	m_pFileList = new CFileList(m_sStartupFile,
 		(m_eForcedSorting == Helpers::FS_Undefined) ? sp.Sorting() : m_eForcedSorting, sp.IsSortedAscending(), sp.WrapAroundFolder(),
 		0, m_eForcedSorting != Helpers::FS_Undefined);
@@ -1084,7 +1084,7 @@ LRESULT CMainDlg::OnTimer(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL&
 				OnTimer(WM_TIMER, msg.wParam, msg.lParam, bNotUsed);
 			}
 			if (msg.wParam == SLIDESHOW_TIMER_EVENT_ID && wParam == ANIMATION_TIMER_EVENT_ID) {
-				// if there are queued slideshow timer events and we process an animation event, the slideshow event has preceedence
+				// if there are queued slideshow timer events and we process an animation event, the slideshow event has precedence
 				wParam = SLIDESHOW_TIMER_EVENT_ID;
 			}
 		}
@@ -2618,7 +2618,7 @@ void CMainDlg::GotoImage(EImagePosition ePos, int nFlags) {
 	bool bSynchronize = (nFlags & KEEP_PARAMETERS) == 0;
 	AfterNewImageLoaded(bSynchronize, false, minimalDisplayTime > 0);
 
-	// if it is an animation (currently only animated GIF) start movie automatically
+	// if it is an animation, start movie automatically
 	if (m_pCurrentImage != NULL && m_pCurrentImage->IsAnimation()) {
 		if (m_bIsAnimationPlaying) {
 			AdjustAnimationFrameTime();

@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `497fec1` | Release\|x64 ビルド最適化設定統一: WICLoader PDB 無効化、JPEGView 最適化オプション追加（StringPooling, FunctionLevelLinking, IntrinsicFunctions, OptimizeReferences, EnableCOMDATFolding）|
 | `5a87d08` | mimalloc.lib を git 管理可能ディレクトリに配置: mimalloc\lib64 に配置、LibraryPath に追加してクリーンビルド対応 |
 | `90f725c` | Config ディレクトリに language と doc サブディレクトリを導入: strings_*.txt を language/ に、ドキュメントを doc/ に移動、パス参照修正、INI テンプレート CPUCoresUsed コメント更新 |
-| `` | SVG/SVGZ サポート追加（lunasvg ベース）: 画面サイズに合わせた高品質レンダリング、gzip 展開対応、日本語フォント自動埋め込み、最大 50MB（x64）/20MB（x86）のファイルサイズ制限 |
+| `1c20d8e` | SVG/SVGZ サポート追加（lunasvg ベース）: 画面サイズに合わせた高品質レンダリング、gzip 展開対応、日本語フォント自動埋め込み、最大 50MB（x64）/20MB（x86）のファイルサイズ制限 |
 
 ### サードパーティライブラリ バージョン比較
 
@@ -51,7 +51,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## ビルド
 
 - **IDE**: Visual Studio 2026
-- **PlatformToolset**: vcxproj は v143 固定。v143 を含まない VS2026 系（Build Tools 18 等）では `/p:PlatformToolset=v145` で上書きする（`stdext::hash_map` は `std::unordered_map` へ移行済みで v145 でもビルドできる）
+- **PlatformToolset**: 製品の 2 プロジェクト（JPEGView、WICLoader）は v143 固定。v143 を含まない VS2026 系（Build Tools 18 等）では `/p:PlatformToolset=v145` で上書きする（`stdext::hash_map` は `std::unordered_map` へ移行済みで v145 でもビルドできる）。単体テストの `tests/unit/JPEGViewTests.vcxproj` は VS の既定のツールセットを使う
 - **GHA ランナー**: `windows-2022` に固定（`windows-latest` は VS2026 のみで v143 を欠く。v145 でのリリースビルドを確認できれば `windows-latest` へ戻せる）
 - **ソリューション**: `src/JPEGView.sln`
 - **ビルド構成**: Release|x64（当 PC 向け）
@@ -85,11 +85,11 @@ task release VERSION=1.3.46.0-20260215.1      # フルリリース（release.ps1
 
 | 種類 | 場所 | 確かめること |
 |---|---|---|
-| 単体（doctest） | `tests/unit/` | 製品のソースを直接ビルドし、デコード、壊れた画像、EXIF、保存、拡大縮小、ファイル一覧を確かめる |
+| 単体（doctest） | `tests/unit/` | 製品のソースを直接ビルドし、デコード、壊れた画像、EXIF、保存、拡大縮小、ファイル一覧、画像のキャッシュ、フォルダーの監視を確かめる |
 | E2E（pytest） | `tests/e2e/` | 見えないデスクトップで実物の `JPEGView.exe` を起動し、キー操作の結果を画面の画素とタイトルで確かめる |
 
 - 実行：`task test`、`task test:unit`、`task test:e2e`。CI は `.github/workflows/test.yml`
-- 画像は `tests/fixtures/fixtures-generate.py` が作る。160x120 を 4 分割し、左上から赤、緑、青、黄で塗る
+- 画像は `tests/fixtures/fixtures-generate.py` が作る。160x120（`alpha-large.png` だけは 800x600）を 4 分割し、左上から赤、緑、青、黄で塗る
 - E2E は exe 一式を一時フォルダーへ写して専用の INI で動かすため、利用者の設定、パラメータ DB、起動中の JPEGView に影響しない
 - 壊れた画像の単体テストは画像を乱数で壊す。`JPEGVIEW_TEST_MUTATIONS`（1 画像あたりの回数）と `JPEGVIEW_TEST_SEED` で増やせる
 - メモリ破壊の検査は `/p:Asan=true` でビルドする（VS の AddressSanitizer コンポーネントが必要）
@@ -147,10 +147,10 @@ JPEGView は mimalloc メモリアロケータを使用してメモリ割り当�
 
 `src/JPEGView/JPEGView.vcxproj` の Release|x64 構成に以下が追加済み:
 
-- **AdditionalDependencies**: `mimalloc.lib;...`（先頭に追加）
+- **AdditionalDependencies**: `plutovg.lib;lunasvg.lib;mimalloc.lib;...`
 - **AdditionalOptions**: `/INCLUDE:mi_version`（override 機能を有効化）
 
-リンカーは `bin\x64\$(Configuration)` ディレクトリから mimalloc.lib を検索する。
+リンカーは `LibraryPath` に追加した `$(ProjectDir)mimalloc\lib64`（`src/JPEGView/mimalloc/lib64/`）から mimalloc.lib を見つける。
 
 ## アーキテクチャ
 
@@ -291,7 +291,7 @@ JPEGView の高速表示は以下 6 層の最適化技術の組み合わせで�
 
 - **タイムスタンプ管理**: 各画像アクセスごとにタイムスタンプを付与
 - **LRU 除去**: `RemoveUnusedImages()` でタイムスタンプ最古の未使用画像から除去
-- **バッファ数管理**: 先読み用に 1 バッファ分は常に空ける
+- **バッファ数管理**: 先読み用に 1 バッファ分を空ける（TOGGLE を除く）
 - **OOM 対策**: メモリ不足時は `FreeAllPossibleMemory()` で全キャッシュを解放して再試行
 
 #### 6. GetDIB() オンデマンド処理
@@ -317,7 +317,7 @@ JPEGView の高速表示は以下 6 層の最適化技術の組み合わせで�
 
 ## サードパーティライブラリ
 
-プリビルト DLL は `src/JPEGView/lib*` ディレクトリに格納。ソースは `extras/third_party/` に git submodule として管理。
+プリビルト DLL は `src/JPEGView/` の `lib*`、`lcms2`、`msvcrt`（VC ランタイム）ディレクトリに格納。VC ランタイムを除くソースは `extras/third_party/` に git submodule として管理。
 
 ビルドスクリプトは `extras/scripts/build-*.bat`（要: NASM, CMake, Python, meson, ninja, VS）。
 

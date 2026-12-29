@@ -120,8 +120,6 @@ void * HeifReader::ReadImage(int &width,
 		  libjxl gives 00 00 00 00 [data]
 		  libheif gives a 4 byte big-endian offset, followed by the data; the TIFF header starts at that offset (some files have 45 78 69 66 00 00 there)
 		  libavif, libwebp and libpng give [data], so they have different limits for size.
-
-		  If you want I can change it to 65536 + an offset and add notes explaining why.
 		*/
 		if (exif_size > 12 && exif_size < 65538) {
 			std::vector<uint8_t> exif(exif_size);

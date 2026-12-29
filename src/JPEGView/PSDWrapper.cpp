@@ -28,8 +28,8 @@
 	Tags can also be found here: https://exiftool.org/TagNames/Photoshop.html
 
 	Useful image resources:
-	0x0409 1033 (Photoshop 4.0) Thumbnail resource for Photoshop 4.0 only.See See Thumbnail resource format.
-	0x040C 1036 (Photoshop 5.0) Thumbnail resource(supersedes resource 1033).See See Thumbnail resource format.
+	0x0409 1033 (Photoshop 4.0) Thumbnail resource for Photoshop 4.0 only.See Thumbnail resource format.
+	0x040C 1036 (Photoshop 5.0) Thumbnail resource(supersedes resource 1033).See Thumbnail resource format.
 	0x040F 1039 (Photoshop 5.0) ICC Profile.The raw bytes of an ICC(International Color Consortium) format profile.See ICC1v42_2006 - 05.pdf in the Documentation folder and icProfileHeader.h in Sample Code\Common\Includes .
 	0x0411 1041 (Photoshop 5.0) ICC Untagged Profile. 1 byte that disables any assumed profile handling when opening the file. 1 = intentionally untagged.
 	0x0417 1047 (Photoshop 6.0) Transparency Index. 2 bytes for the index of transparent color, if any.
@@ -61,7 +61,7 @@ static inline void ThrowIf(bool bShouldThrow) {
 	}
 }
 
-// Read exactly sz bytes of the file into p
+// Read exactly sz bytes of the file into dst
 static inline void ReadFromFile(void* dst, HANDLE file, DWORD sz) {
 	unsigned int nNumBytesRead;
 	ThrowIf(!(::ReadFile(file, dst, sz, (LPDWORD)&nNumBytesRead, NULL) && nNumBytesRead == sz));
@@ -507,8 +507,8 @@ CJPEGImage* PsdReader::ReadThumb(LPCTSTR strFileName, bool& bOutOfMemory)
 
 			// Parse image resources
 			switch (nResourceID) {
-				case 0x0409: // 0x0409 1033 (Photoshop 4.0) Thumbnail resource for Photoshop 4.0 only. See See Thumbnail resource format.
-				case 0x040C: // 0x040C 1036 (Photoshop 5.0) Thumbnail resource (supersedes resource 1033). See See Thumbnail resource format.
+				case 0x0409: // 0x0409 1033 (Photoshop 4.0) Thumbnail resource for Photoshop 4.0 only. See Thumbnail resource format.
+				case 0x040C: // 0x040C 1036 (Photoshop 5.0) Thumbnail resource (supersedes resource 1033). See Thumbnail resource format.
 					// Skip thumbnail resource header
 					SeekFile(hFile, 28);
 

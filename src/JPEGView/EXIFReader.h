@@ -45,7 +45,7 @@ class CEXIFReader {
 public:
 	// The pApp1Block must point to the APP1 block of the EXIF data, including the APP1 block marker
 	// The class does not take ownership of the memory (no copy made), thus the APP1 block must not be deleted
-	// while the EXIF reader class is deleted.
+	// while the EXIF reader is in use.
 	CEXIFReader(void* pApp1Block, EImageFormat eImageFormat);
 	~CEXIFReader(void);
 

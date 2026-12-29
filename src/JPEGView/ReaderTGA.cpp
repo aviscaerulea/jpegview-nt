@@ -7,7 +7,7 @@
 
 // The TGA reader has been adapted and extended from the TGA reader used in an example of the BOINC project
 // http://www.filewatcher.com/p/boinc-server-maker_7.0.27+dfsg-5_armhf.deb.5191030/usr/share/doc/boinc-server-maker/examples/tgalib.h.html
-// The reader supports 8, 16, 24 and 32 bit TGAs
+// The reader supports 8, 15, 16, 24 and 32 bit TGAs
 
 // The following types are supported
 #define TGA_INDEXED	 1		// This tells us it's a indexed 8 bit file
@@ -56,7 +56,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	byte colormapBits = 0;              // Bits per color map entry
 	byte length = 0;					// The length in bytes of the image ID field
 	byte imageType = 0;					// The image type (RLE, RGB, Alpha...)
-	byte bits = 0;						// The bits per pixel for the image (16, 24, 32)
+	byte bits = 0;						// The bits per pixel for the image (8, 15, 16, 24, 32)
 	byte attributes = 0;                // Image attributes
 	byte colormapType = 0;			// 1 if a color map is present
 	FILE *pFile = NULL;					// The file pointer
@@ -89,7 +89,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	// Skip past general information we don't care about
 	fseek(pFile, 4, SEEK_CUR); 
 
-	// Read the width, height and bits per pixel (16, 24 or 32)
+	// Read the width, height and bits per pixel (8, 15, 16, 24 or 32)
 	fread(&width,  sizeof(WORD), 1, pFile);
 	fread(&height, sizeof(WORD), 1, pFile);
 	fread(&bits,   sizeof(byte), 1, pFile);
@@ -100,7 +100,6 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	// check preconditions: 
 	// - image size valid
 	// - supported bits per pixel - only 8, 15, 16, 24 and 32 bits supported
-	// - no strange image attributes
 	// - supported image types - only RGB, mono and indexed
 	// - color map format must be 256 RGB entries
 	if (width <= 0 || height <= 0 || width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION ||
@@ -255,7 +254,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 		// we want to read in the same pixel color for a count of (colorCount - 127).
 		// It's 127 because we add 1 to the color count, as you'll notice in the code.
 
-		// Create some variables to hold the rleID, current colors read, channels, & stride.
+		// Create some variables to hold the rleID, current colors read, channels, & padding.
 		byte rleID = 0;
 		int colorsRead = 0;
 		channels = (bits + 7) / 8;

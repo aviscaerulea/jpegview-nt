@@ -6,7 +6,7 @@ class CFileList;
 class CProcessParams;
 
 // Class that reads and processes image files (not only JPEG, any supported format) using read ahead with
-// additional read ahead threads (typically only one).
+// one or more read ahead threads.
 class CJPEGProvider
 {
 public:
@@ -19,7 +19,7 @@ public:
 	};
 
 	// handlerWnd: Window to send the asynchronous message when an image has finished loading (WM_IMAGE_LOAD_COMPLETED)
-	// nNumThreads: Number of read ahead threads to start (should be 1)
+	// nNumThreads: Number of read ahead threads to start (at least 1)
 	// nNumBuffers: Number of buffers to use (in most situations nNumThreads+1 is a good choice)
 	CJPEGProvider(HWND handlerWnd, int nNumThreads, int nNumBuffers);
 	~CJPEGProvider(void);
@@ -86,7 +86,7 @@ private:
 		int Handle; // request handle used for that request in ImageLoadThread
 		bool InUse; // true if the Image is currently in use and thus the request is locked for deletion
 		bool Deleted; // true if the request is marked for deletion (but cannot be deleted now as it is not ready)
-		bool IsActive; // true if this request is active (i.e. requested but not ready or ready and in use).
+		bool IsActive; // true from the creation of the request until its image is no longer used or the request gets old (also for read ahead images not yet used)
 		bool OutOfMemory; // true if the image failed loading due to out of memory
 		bool ExceptionError; // true if the image failed loading due to an unhandled exception
 		int AccessTimeStamp; // LRU handling
