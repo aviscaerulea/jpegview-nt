@@ -226,3 +226,12 @@ TEST_CASE("PSD の RLE の無操作バイトは、画素を進めない") {
 	REQUIRE(result.Image);
 	CheckGray(*result.Image, 4, 1, Bytes(4, 0x50));
 }
+
+TEST_CASE("グレースケールの PSD を、元の明るさで読む") {
+	const Bytes pixels = { 0x0a, 0x14, 0x1e, 0x28, 0x32, 0x3c, 0x46, 0x50, 0x5a, 0x64 };
+	TempDir temp;
+	Loader loader;
+	LoadResult result = loader.Load(temp.Write(_T("gray.psd"), GrayPsd(1, 1, 2, 5, 0, pixels)));
+	REQUIRE(result.Image);
+	CheckGray(*result.Image, 5, 2, pixels);
+}

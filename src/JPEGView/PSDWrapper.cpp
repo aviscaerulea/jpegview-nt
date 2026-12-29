@@ -49,6 +49,7 @@
 #include "TJPEGWrapper.h"
 #include "ICCProfileTransform.h"
 #include "SettingsProvider.h"
+#include "BasicProcessing.h"
 
 
 #define PSD_HEADER_SIZE 26
@@ -425,6 +426,17 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory)
 			COLORREF backgroundColor = nColorMode == MODE_CMYK ? 0 : CSettingsProvider::This().ColorTransparency();
 			for (int i = 0; i < nWidth * nHeight; i++)
 				*pImage32++ = Helpers::AlphaBlendBackground(*pImage32, backgroundColor);
+		}
+
+		if (nChannels == 1) {
+			void* pPixelData32 = CBasicProcessing::Convert1To4Channels(nWidth, nHeight, pPixelData);
+			if (pPixelData32 == NULL) {
+				bOutOfMemory = true;
+				ThrowIf(true);
+			}
+			delete[] pPixelData;
+			pPixelData = pPixelData32;
+			nChannels = 4;
 		}
 
 		Image = new CJPEGImage(nWidth, nHeight, pPixelData, pEXIFData, nChannels, 0, IF_PSD, false, 0, 1, 0);
