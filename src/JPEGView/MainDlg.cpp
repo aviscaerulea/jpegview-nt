@@ -1609,7 +1609,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			if (m_pCurrentImage != NULL) {
 				MouseOn();
 				CResizeDlg dlgResize(m_pCurrentImage->OrigSize());
-				if (dlgResize.DoModal(m_hWnd) == IDOK) {
+				if (dlgResize.DoModal(m_hWnd) == IDOK && m_pCurrentImage != NULL) {
 					HCURSOR hOldCursor = ::SetCursor(::LoadCursor(NULL, IDC_WAIT));
 					m_pCurrentImage->ResizeOriginalPixels(dlgResize.GetFilter(), dlgResize.GetNewSize());
 					::SetCursor(hOldCursor);
@@ -2251,7 +2251,7 @@ bool CMainDlg::SaveImageNoPrompt(LPCTSTR sFileName, bool bFullSize) {
 
 	HCURSOR hOldCursor = ::SetCursor(::LoadCursor(NULL, IDC_WAIT));	
 
-	if (CSaveImage::SaveImage(sFileName, m_pCurrentImage, *m_pImageProcParams, 
+	if (m_pCurrentImage != NULL && CSaveImage::SaveImage(sFileName, m_pCurrentImage, *m_pImageProcParams, 
 		CreateDefaultProcessingFlags(), bFullSize, m_bUseLosslessWEBP)) {
 		m_pFileList->Reload(); // maybe image is stored to current directory - needs reload
 		::SetCursor(hOldCursor);

@@ -211,3 +211,17 @@ def test_先読みで次のフォルダーを調べても_表示中の画像の�
     shutil.copyfile(FIXTURE_DIR / "alpha.png", path)
     wait_colors(app, [tuple(c * 128 // 255 for c in color) for color in COLORS], tolerance=10)
     assert app.quit() == 0
+
+
+def test_サイズ変更のダイアログを開いている間に画像が壊れても_OK_で異常終了しない(launch, folder):
+    path = folder("rgb.png", "1.png")
+    app = launch(path, ReloadWhenDisplayedImageChanged="true")
+    app.wait_title(path.name)
+    wait_colors(app, COLORS)
+    app.press(ord("E"))
+    app.wait_window("Resize Image")
+    path.write_bytes(b"\0")
+    app.wait_closed(path.name)
+    app.command("Resize Image", 1)  # IDOK
+    app.wait_closed("Resize Image")
+    assert app.quit() == 0

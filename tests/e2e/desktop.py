@@ -18,6 +18,7 @@ GENERIC_ALL = 0x10000000
 WM_NULL = 0x0000
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
+WM_COMMAND = 0x0111
 PW_RENDERFULLCONTENT = 2
 WAIT_TIMEOUT = 0x102
 CREATE_SUSPENDED = 0x4
@@ -208,6 +209,22 @@ class App:
     def wait_title(self, name):
         """タイトルに name が出るまで待つ"""
         self.wait_until(lambda: f"タイトルに {name}（今は {self.title()!r}）", lambda: name in self.title())
+
+    def wait_window(self, title):
+        """タイトルに title を含むウィンドウが出るまで待ち、そのハンドルを返す"""
+        return self.wait_until(
+            lambda: f"{title} を含むウィンドウの表示",
+            lambda: next((hwnd for hwnd, text in self._windows() if title in text), None))
+
+    def wait_closed(self, title):
+        """タイトルに title を含むウィンドウがなくなるまで待つ"""
+        self.wait_until(
+            lambda: f"{title} を含むウィンドウがなくなる",
+            lambda: all(title not in text for _, text in self._windows()))
+
+    def command(self, title, command_id):
+        """タイトルに title を含むウィンドウへ WM_COMMAND を送る"""
+        _check(user32.PostMessageW(self.wait_window(title), WM_COMMAND, command_id, 0))
 
     def press(self, key):
         """処理中の操作が終わってから、キーを 1 回押す。JPEGView は画像の切り替え中に届いたキーを捨てる"""

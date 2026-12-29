@@ -44,6 +44,9 @@ def exe(request, tmp_path_factory):
     ignored = shutil.ignore_patterns("*.pdb", "ParamDB.db", "JPEGView.ini*", "KeyMap.txt")
     shutil.copytree(request.config.getoption("--app-dir"), target, ignore=ignored)
     shutil.copy(SETTINGS, target)
+    # 既定のキーで呼べないコマンドを、空いているキーに割り当てる
+    keys = (target / "KeyMap.txt.default").read_bytes()
+    (target / "KeyMap.txt").write_bytes(keys + b"\r\nE IDM_CHANGESIZE\r\n")
     return target / "JPEGView.exe"
 
 
