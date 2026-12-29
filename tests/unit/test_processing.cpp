@@ -1,6 +1,7 @@
 #include "support.h"
 #include "BasicProcessing.h"
 #include "ProcessingThreadPool.h"
+#include <stdexcept>
 
 typedef std::vector<uint32> Pixels;
 
@@ -97,4 +98,23 @@ TEST_CASE("切り抜きは指定した範囲だけを写す") {
 		CHECK(cropped[i] == original[40 * 100 + 50]);
 	}
 	delete[] cropped;
+}
+
+// 帯の処理で必ず例外を投げる要求
+class CThrowingRequest : public CProcessingRequest {
+public:
+	CThrowingRequest(CSize size) : CProcessingRequest(NULL, size, NULL, size, CPoint(0, 0), size) {}
+	virtual bool ProcessStrip(int offsetY, int sizeY) { throw std::runtime_error("strip"); }
+};
+
+TEST_CASE("帯の処理が例外を投げても、外へ出さずに失敗を返す") {
+	CProcessingThreadPool::This().CreateThreadPoolThreads();
+	for (int size : { 10, 1000 }) {
+		CAPTURE(size);
+		CThrowingRequest request(CSize(size, size));
+		bool result = true;
+		CHECK_NOTHROW(result = CProcessingThreadPool::This().Process(&request));
+		CHECK_FALSE(result);
+	}
+	CProcessingThreadPool::This().StopAllThreads();
 }

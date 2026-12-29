@@ -128,40 +128,38 @@ void CProcessingThread::StartProcess(CWrappedRequest* pRequest) {
 }
 
 void CProcessingThread::DoProcess(CProcessingRequest* pRequest, int nOffsetY, int nSizeY) {
-	// Processing is done in strips to reduce memory consumption and increase cache hit rate.
-	// The following constant gives the number of pixels to process per strip.
-	const uint32 MAX_SRC_PIXELS_PER_STRIP = 1024 * 100;
-	uint32 nNumberOfPixelsInSource = (uint32)((pRequest->SourceSize.cx * (double)pRequest->ClippedTargetSize.cx / pRequest->FullTargetSize.cx) *
-		(pRequest->SourceSize.cy * (double)nSizeY / pRequest->FullTargetSize.cy));
-	uint32 nStrips = 1 + nNumberOfPixelsInSource / MAX_SRC_PIXELS_PER_STRIP;
-	uint32 nStripHeight = nSizeY / nStrips;
-	uint32 minimalStripHeight = min(16, pRequest->StripPadding);
+	try {
+		// Processing is done in strips to reduce memory consumption and increase cache hit rate.
+		// The following constant gives the number of pixels to process per strip.
+		const uint32 MAX_SRC_PIXELS_PER_STRIP = 1024 * 100;
+		uint32 nNumberOfPixelsInSource = (uint32)((pRequest->SourceSize.cx * (double)pRequest->ClippedTargetSize.cx / pRequest->FullTargetSize.cx) *
+			(pRequest->SourceSize.cy * (double)nSizeY / pRequest->FullTargetSize.cy));
+		uint32 nStrips = 1 + nNumberOfPixelsInSource / MAX_SRC_PIXELS_PER_STRIP;
+		uint32 nStripHeight = nSizeY / nStrips;
+		uint32 minimalStripHeight = min(16, pRequest->StripPadding);
 
-	if (nStrips > 1) {
-		nStripHeight = nStripHeight & ~(pRequest->StripPadding - 1); // must be dividable by 'StripPadding', except last strip
-		nStripHeight = min(nSizeY, max(nStripHeight, minimalStripHeight));
-	}
-	int nSizeProcessed = 0;
-	int nCurrentSizeY = nStripHeight;
-	while (nSizeProcessed < nSizeY) {
-		int nCurrentOffsetY = nOffsetY + nSizeProcessed;
-		if (!pRequest->ProcessStrip(nCurrentOffsetY, nCurrentSizeY)) {
-			pRequest->Success = false;
-			break;
+		if (nStrips > 1) {
+			nStripHeight = nStripHeight & ~(pRequest->StripPadding - 1); // must be dividable by 'StripPadding', except last strip
+			nStripHeight = min(nSizeY, max(nStripHeight, minimalStripHeight));
 		}
-		nSizeProcessed += nCurrentSizeY;
-		nCurrentSizeY = min(nStripHeight, nSizeY - nSizeProcessed);
+		int nSizeProcessed = 0;
+		int nCurrentSizeY = nStripHeight;
+		while (nSizeProcessed < nSizeY) {
+			int nCurrentOffsetY = nOffsetY + nSizeProcessed;
+			if (!pRequest->ProcessStrip(nCurrentOffsetY, nCurrentSizeY)) {
+				pRequest->Success = false;
+				break;
+			}
+			nSizeProcessed += nCurrentSizeY;
+			nCurrentSizeY = min(nStripHeight, nSizeY - nSizeProcessed);
+		}
+	} catch (...) {
+		pRequest->Success = false;
 	}
 }
 
 void CProcessingThread::ProcessRequest(CRequestBase& request) {
 	CWrappedRequest* pWrappedRequest = (CWrappedRequest*)&request;
-	try {
-		DoProcess(pWrappedRequest->InnerRequest, pWrappedRequest->Offset, pWrappedRequest->SizeY);
-	}
-	catch (...) {
-		// 例外発生時は処理失敗として記録。EventFinished のシグナルは基底クラスが担保
-		pWrappedRequest->InnerRequest->Success = false;
-	}
+	DoProcess(pWrappedRequest->InnerRequest, pWrappedRequest->Offset, pWrappedRequest->SizeY);
 }
 
