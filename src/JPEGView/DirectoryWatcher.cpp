@@ -99,10 +99,13 @@ void CDirectoryWatcher::ThreadFunc(void* arg) {
 	bool bTerminate = false;
 	bool bSetupNewDirectory = true;
 	HANDLE waitHandles[4]{ 0 };
+	int numHandles = 2; // kept while the change notifications are reused
 	do {
 		waitHandles[0] = thisPtr->m_terminateEvent;
 		waitHandles[1] = thisPtr->m_newDirectoryEvent;
-		int numHandles = bSetupNewDirectory ? 2 : 4;
+		if (bSetupNewDirectory) {
+			numHandles = 2;
+		}
 
 		::EnterCriticalSection(&thisPtr->m_lock);
 		if (bSetupNewDirectory && !thisPtr->m_sCurrentDirectory.IsEmpty()) {
