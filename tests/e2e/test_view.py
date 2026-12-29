@@ -294,9 +294,13 @@ def test_起動できないコマンドの後も_次の画像を表示する(lau
     assert app.quit() == 0
 
 
-def test_画像が_1_枚だけでも_起動できないコマンドの後に表示が残る(launch, folder):
+@pytest.mark.parametrize("command, flags", [
+    ("jpegview-missing.exe", "MoveToNext ReloadAll"),
+    ("jpegview-missing.exe", "MoveToNext ReloadFileList"),
+])
+def test_画像が_1_枚だけでも_ファイルを消さないコマンドの後に表示が残る(launch, folder, command, flags):
     path = folder("rgb.png", "1.png")
-    app = launch(path, **MISSING_COMMAND)
+    app = launch(path, UserCmd0=f"\"KeyCode: Q Cmd: '{command}' HelpText: 'Q\\tTest' Flags: '{flags}'\"")
     app.wait_title(path.name)
     wait_colors(app, COLORS)
     app.press(ord("Q"))
