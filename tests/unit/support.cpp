@@ -42,7 +42,10 @@ TempDir::~TempDir() {
 		}
 	}
 	find.Close();
-	::RemoveDirectory(m_path);
+	// 削除したファイルを別のプロセスが開いている間は、フォルダーが空にならない
+	for (int i = 0; !::RemoveDirectory(m_path) && i < 100; i++) {
+		::Sleep(10);
+	}
 }
 
 CString TempDir::Path(LPCTSTR name) const {
