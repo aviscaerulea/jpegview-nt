@@ -235,3 +235,71 @@ TEST_CASE("グレースケールの PSD を、元の明るさで読む") {
 	REQUIRE(result.Image);
 	CheckGray(*result.Image, 5, 2, pixels);
 }
+
+// 4x2 の BMP。extra は情報ヘッダーの後ろに続くパレットか色のマスク
+static Bytes Bmp(int bits, unsigned int compression, const Bytes& extra, const Bytes& pixels) {
+	const unsigned int offset = 14 + 40 + (unsigned int)extra.size();
+	Bytes data = { 'B', 'M' };
+	Put(data, offset + (unsigned int)pixels.size(), 4);
+	Put(data, 0, 4);
+	Put(data, offset, 4);
+	Put(data, 40, 4);
+	Put(data, 4, 4);
+	Put(data, 2, 4);
+	Put(data, 1, 2);
+	Put(data, bits, 2);
+	Put(data, compression, 4);
+	Put(data, (unsigned int)pixels.size(), 4);
+	for (int i = 0; i < 4; i++) {
+		Put(data, 0, 4);
+	}
+	data.insert(data.end(), extra.begin(), extra.end());
+	data.insert(data.end(), pixels.begin(), pixels.end());
+	return data;
+}
+
+TEST_CASE("RLE8 の BMP を、パレットの色で読む") {
+	Bytes palette;
+	for (int i = 0; i < 256; i++) {
+		Put(palette, (i * 20 & 0xff) * 0x010101, 4);
+	}
+	// 長さ 1 のランを 4 個並べた行を 2 つ。下の行が先に並ぶ
+	Bytes pixels;
+	for (int row = 0; row < 2; row++) {
+		for (int x = 0; x < 4; x++) {
+			pixels.insert(pixels.end(), { 1, (unsigned char)(row * 4 + x + 1) });
+		}
+		pixels.insert(pixels.end(), { 0, 0 });
+	}
+	pixels.insert(pixels.end(), { 0, 1 });
+	TempDir temp;
+	Loader loader;
+	LoadResult result = loader.Load(temp.Write(_T("rle8.bmp"), Bmp(8, 1, palette, pixels)));
+	REQUIRE(result.Image);
+	CheckGray(*result.Image, 4, 2, { 100, 120, 140, 160, 20, 40, 60, 80 });
+}
+
+TEST_CASE("色のマスクを持つ 32 ビットの BMP で、赤い画素を赤く読む") {
+	struct { LPCTSTR Name; unsigned int Red, Blue; } cases[] = {
+		{ _T("swapped.bmp"), 0x000000ff, 0x00ff0000 },
+		{ _T("standard.bmp"), 0x00ff0000, 0x000000ff },
+	};
+	TempDir temp;
+	Loader loader;
+	for (const auto& c : cases) {
+		CAPTURE(ToUtf8(c.Name));
+		Bytes masks, pixels;
+		Put(masks, c.Red, 4);
+		Put(masks, 0x0000ff00, 4);
+		Put(masks, c.Blue, 4);
+		for (int i = 0; i < 8; i++) {
+			Put(pixels, c.Red, 4);
+		}
+		LoadResult result = loader.Load(temp.Write(c.Name, Bmp(32, 3, masks, pixels)));
+		REQUIRE(result.Image);
+		const unsigned char* bgr = (const unsigned char*)result.Image->OriginalPixels();
+		CHECK((int)bgr[0] == 0);
+		CHECK((int)bgr[1] == 0);
+		CHECK((int)bgr[2] == 255);
+	}
+}

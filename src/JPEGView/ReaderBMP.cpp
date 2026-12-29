@@ -64,6 +64,18 @@ CJPEGImage* CReaderBMP::ReadBmpImage(LPCTSTR strFileName, bool& bOutOfMemory) {
 		fclose(fptr);
 		return NULL;
 	}
+	bool bUnsupported = infoheader.bits == 8 && infoheader.compression == 1;
+	if (infoheader.bits == 32 && infoheader.compression == 3) {
+		uint32 redMask = 0, greenMask = 0, blueMask = 0;
+		ReadUInt(fptr, &redMask);
+		ReadUInt(fptr, &greenMask);
+		ReadUInt(fptr, &blueMask);
+		bUnsupported = redMask != 0x00FF0000 || greenMask != 0x0000FF00 || blueMask != 0x000000FF;
+	}
+	if (bUnsupported) {
+		fclose(fptr);
+		return NULL;
+	}
 	/* Not too big files */
 	if (infoheader.width > MAX_IMAGE_DIMENSION || infoheader.width <= 0 || abs(infoheader.height) > MAX_IMAGE_DIMENSION) {
 		fclose(fptr);
