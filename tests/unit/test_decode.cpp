@@ -149,3 +149,53 @@ TEST_CASE("別のスレッドが読み込んでも、アニメーションのフ
 		}
 	}
 }
+
+// リトルエンディアンの整数の追加
+static void Put(Bytes& data, unsigned int value, int size) {
+	for (int i = 0; i < size; i++) {
+		data.push_back((unsigned char)(value >> (8 * i)));
+	}
+}
+
+// 表示時間のタグを持つ、無圧縮 RGB の複数ページの TIFF
+static Bytes MultiPageTiff(int pages, int delay) {
+	const int size = 8, pixelBytes = size * size * 3, tags = 10;
+	const unsigned int bitsOffset = 8, stripOffset = bitsOffset + 6, firstIfd = stripOffset + pixelBytes;
+	Bytes data = { 'I', 'I', 42, 0 };
+	Put(data, firstIfd, 4);
+	for (int i = 0; i < 3; i++) {
+		Put(data, 8, 2);
+	}
+	data.insert(data.end(), pixelBytes, 0x80);
+	for (int page = 0; page < pages; page++) {
+		Put(data, tags, 2);
+		// タグ番号、型（3 は SHORT、4 は LONG）、個数、値
+		const unsigned int entries[tags][4] = {
+			{ 0x100, 3, 1, size }, { 0x101, 3, 1, size }, { 0x102, 3, 3, bitsOffset }, { 0x103, 3, 1, 1 },
+			{ 0x106, 3, 1, 2 }, { 0x111, 4, 1, stripOffset }, { 0x115, 3, 1, 3 }, { 0x116, 3, 1, size },
+			{ 0x117, 4, 1, pixelBytes }, { 0x5100, 4, 1, (unsigned int)delay },
+		};
+		for (const auto& entry : entries) {
+			Put(data, entry[0], 2);
+			Put(data, entry[1], 2);
+			Put(data, entry[2], 4);
+			Put(data, entry[3], 4);
+		}
+		Put(data, page + 1 < pages ? (unsigned int)data.size() + 4 : 0, 4);
+	}
+	return data;
+}
+
+TEST_CASE("表示時間の要素数がページ数より少ない TIFF は、範囲外を読まずに既定の表示時間にする") {
+	TempDir temp;
+	Loader loader;
+	// ページを多くして、範囲外の読み取りが値に表れやすくする
+	const int pages = 1000;
+	CString path = temp.Write(_T("pages.tif"), MultiPageTiff(pages, 7));
+	LoadResult first = loader.Load(path, 0);
+	REQUIRE(first.Image);
+	CHECK(first.Image->FrameTimeMs() == 70);
+	LoadResult last = loader.Load(path, pages - 1);
+	REQUIRE(last.Image);
+	CHECK(last.Image->FrameTimeMs() == 100);
+}

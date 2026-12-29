@@ -159,7 +159,8 @@ static CJPEGImage* ConvertGDIPlusBitmapToJPEGImage(Gdiplus::Bitmap* pBitmap, int
 		int nTagFrameDelaySize = pBitmap->GetPropertyItemSize(PropertyTagFrameDelay);
 		if (nTagFrameDelaySize > 0) {
 			PropertyItem* pPropertyItem = (PropertyItem*)new char[nTagFrameDelaySize];
-			if (pBitmap->GetPropertyItem(PropertyTagFrameDelay, nTagFrameDelaySize, pPropertyItem) == Gdiplus::Ok) {
+			if (pBitmap->GetPropertyItem(PropertyTagFrameDelay, nTagFrameDelaySize, pPropertyItem) == Gdiplus::Ok &&
+				(UINT)nFrameIndex < pPropertyItem->length / sizeof(long)) {
 				nFrameTimeMs = ((long*)pPropertyItem->value)[nFrameIndex] * 10;
 			}
 			delete[] pPropertyItem;
