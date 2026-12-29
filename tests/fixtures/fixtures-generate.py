@@ -10,7 +10,7 @@
 # 単体テストと E2E テストが読む画像を、このスクリプトと同じディレクトリに作る。
 # 画像は 160x120（alpha-large.png だけは 800x600）を 4 分割し、左上から赤、緑、青、黄で塗る。
 # アニメーションのフレーム n は、4 色を n 個ずらして塗る。
-# 生成物はコミットするので、テストの実行時には使わない。
+# 生成物はコミットするので、テストの実行時にこのスクリプトは使わない。
 #
 # 依存ツール:
 #   - ImageMagick（JPEG XL、PSD、QOI、TGA の書き出し）
@@ -179,6 +179,7 @@ with tempfile.TemporaryDirectory() as temp:
     magick(paths[0], "-alpha", "off", "-compress", "rle", OUT_DIR / "rle.psd")
     magick(paths[0], "-alpha", "off", OUT_DIR / "rgb.qoi")
     script = (
+        "$ErrorActionPreference = 'Stop';"
         "Add-Type -AssemblyName PresentationCore;"
         "$e = New-Object System.Windows.Media.Imaging.WmpBitmapEncoder;"
         "$e.Lossless = $true;"
