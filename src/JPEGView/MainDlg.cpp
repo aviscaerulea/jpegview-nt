@@ -2510,11 +2510,15 @@ void CMainDlg::GotoImage(EImagePosition ePos, int nFlags) {
 	} else {
 		InitParametersForNewImage();
 	}
+	bool bReloadAnimation = ePos == POS_Current && m_pCurrentImage != NULL && m_pCurrentImage->IsAnimation() &&
+		!m_pCurrentImage->IsClipboardImage() && m_pFileList->Current() != NULL;
 	m_pJPEGProvider->NotifyNotUsed(m_pCurrentImage);
 	if (ePos == POS_Current && m_pCurrentImage == NULL) {
 		m_pJPEGProvider->ClearFailedRequests();
 	}
-	if (ePos == POS_Current || ePos == POS_AwayFromCurrent) {
+	if (bReloadAnimation) {
+		m_pJPEGProvider->ClearRequestsOfFile(m_pFileList->Current());
+	} else if (ePos == POS_Current || ePos == POS_AwayFromCurrent) {
 		m_pJPEGProvider->ClearRequest(m_pCurrentImage, ePos == POS_AwayFromCurrent);
 	}
 	m_pCurrentImage = NULL;

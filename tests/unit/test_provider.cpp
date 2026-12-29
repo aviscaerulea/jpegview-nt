@@ -1,4 +1,5 @@
 #include "support.h"
+#include "JPEGImage.h"
 #include "JPEGProvider.h"
 #include "ProcessParams.h"
 
@@ -51,4 +52,29 @@ TEST_CASE("読み込みに失敗したファイルを直すと、全消去の後
 	CJPEGImage* image = Request(provider, path);
 	CHECK_UNARY(image != nullptr);
 	provider.NotifyNotUsed(image);
+}
+
+TEST_CASE("書き換えたアニメーションは、全消去の後に新しい内容を読む") {
+	struct { LPCTSTR Animation; LPCTSTR Still; } cases[] = {
+		{ _T("animated.webp"), _T("lossless.webp") },
+		{ _T("animated.png"), _T("rgb.png") },
+	};
+	TempDir temp;
+	for (const auto& c : cases) {
+		CAPTURE(ToUtf8(c.Animation));
+		CString path = temp.Write(c.Animation, ReadBytes(FixturePath(c.Animation)));
+		CJPEGProvider provider(NULL, 1, 3);
+		for (int frame : { 0, 1 }) {
+			CJPEGImage* image = Request(provider, path, frame);
+			REQUIRE_UNARY(image != nullptr);
+			CHECK(image->IsAnimation());
+			provider.NotifyNotUsed(image);
+		}
+		temp.Write(c.Animation, ReadBytes(FixturePath(c.Still)));
+		provider.ClearAllRequests();
+		CJPEGImage* image = Request(provider, path);
+		REQUIRE_UNARY(image != nullptr);
+		CHECK_FALSE(image->IsAnimation());
+		provider.NotifyNotUsed(image);
+	}
 }

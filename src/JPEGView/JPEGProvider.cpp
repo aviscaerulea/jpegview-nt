@@ -159,8 +159,37 @@ void CJPEGProvider::ClearFailedRequests() {
 	}
 }
 
+void CJPEGProvider::ClearRequestsOfFile(LPCTSTR strFileName) {
+	CString sFileName(strFileName);
+	std::list<CImageRequest*>::iterator iter = m_requestList.begin();
+	while (iter != m_requestList.end()) {
+		std::list<CImageRequest*>::iterator current = iter++;
+		if (_tcsicmp((*current)->FileName, sFileName) == 0) {
+			if ((*current)->Ready) {
+				DeleteElementAt(current);
+			} else {
+				(*current)->Deleted = true;
+			}
+		}
+	}
+	for (int i = 0; i < m_nNumThread; i++) {
+		m_pWorkThreads[i]->ReleaseFile(sFileName);
+	}
+}
+
 void CJPEGProvider::ClearAllRequests() {
 	ClearFailedRequests();
+	bool bFound;
+	do {
+		bFound = false;
+		for (CImageRequest* pRequest : m_requestList) {
+			if (pRequest->Image != NULL && pRequest->Image->IsAnimation()) {
+				ClearRequestsOfFile(pRequest->FileName);
+				bFound = true;
+				break;
+			}
+		}
+	} while (bFound);
 	std::list<CImageRequest*>::iterator iter;
 	for (iter = m_requestList.begin( ); iter != m_requestList.end( ); iter++ ) {
 		if (ClearRequest((*iter)->Image)) {

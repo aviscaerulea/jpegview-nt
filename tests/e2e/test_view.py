@@ -7,6 +7,8 @@
 # 引数: なし（pytest から実行する）
 # ==================================================
 
+import time
+
 import pytest
 
 from conftest import FIXTURE_DIR
@@ -178,4 +180,20 @@ def test_読み込めなかった画像は_ファイルを直して再読み込�
     path.write_bytes(FIXTURE_DIR.joinpath("rgb.png").read_bytes())
     app.press(ord("Q"))
     wait_colors(app, COLORS)
+    assert app.quit() == 0
+
+
+def test_書き換えたアニメーションを再読み込みすると_新しい内容を表示する(launch, folder):
+    path = folder("animated.webp")
+    app = launch(path, **RELOAD_COMMAND)
+    app.wait_title(path.name)
+    wait_all_frames(app)
+    path.write_bytes(FIXTURE_DIR.joinpath("lossless.webp").read_bytes())
+    app.press(ord("Q"))
+    wait_colors(app, COLORS)
+    deadline = time.monotonic() + 1
+    while time.monotonic() < deadline:
+        colors = app.colors(QUADRANT_CENTERS)
+        assert matches(colors, COLORS, 20), f"古いアニメーションの再生が続いている：{colors}"
+        time.sleep(0.05)
     assert app.quit() == 0
