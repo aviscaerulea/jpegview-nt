@@ -250,3 +250,20 @@ def test_一括リネームのダイアログを開いている間にファイ�
     app.press(VK_LEFT)
     app.wait_title("1.png")
     assert app.quit() == 0
+
+
+def test_ダイアログを開いている間は表示中の画像の書き換えを反映せず_閉じた後に反映する(launch, folder):
+    path = folder("rgb.png", "1.png")
+    app = launch(path, ReloadWhenDisplayedImageChanged="true")
+    app.wait_title(path.name)
+    wait_colors(app, COLORS)
+    app.press(ord("B"))
+    app.wait_window("Batch rename/copy of files")
+    shutil.copyfile(FIXTURE_DIR / "alpha.png", path)
+    time.sleep(2)  # 書き換えの通知が処理されるのを待つ
+    colors = app.colors(QUADRANT_CENTERS, "JPEGView-nt")
+    assert matches(colors, COLORS, 20), f"ダイアログを開いている間に再読み込みした：{colors}"
+    app.command("Batch rename/copy of files", 1005)  # IDC_CANCEL
+    app.wait_closed("Batch rename/copy of files")
+    wait_colors(app, [tuple(c * 128 // 255 for c in color) for color in COLORS], tolerance=10)
+    assert app.quit() == 0

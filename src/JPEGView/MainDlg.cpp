@@ -269,6 +269,7 @@ CMainDlg::CMainDlg(bool bForceFullScreen) {
 	m_bSelectZoom = false;  // this value is set when LButtonDown happens, to be read by LButtonUp
 	m_bHoldDiskChanges = false;
 	m_bFilelistChangeHeld = false;
+	m_bDisplayedFileChangeHeld = false;
 
 	m_pPanelMgr = new CPanelMgr();
 	m_pZoomNavigatorCtl = NULL;
@@ -1034,6 +1035,10 @@ LRESULT CMainDlg::OnImageLoadCompleted(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM 
 }
 
 LRESULT CMainDlg::OnDisplayedFileChangedOnDisk(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/) {
+	if (m_bHoldDiskChanges) {
+		m_bDisplayedFileChangeHeld = true;
+		return 0;
+	}
 	if (CSettingsProvider::This().ReloadWhenDisplayedImageChanged() && m_pCurrentImage != NULL && !m_pCurrentImage->IsClipboardImage() &&
 		m_pFileList != NULL && m_pFileList->CanOpenCurrentFileForReading()) {
 		ExecuteCommand(IDM_RELOAD);
@@ -1389,9 +1394,13 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			break;
 		case IDM_PRINT:
 			if (m_pCurrentImage != NULL) {
+				StopMovieMode();
 				StopAnimation(); // stop any running animation
 				const CString currentFileName(m_pFileList->Current());
-				if (m_pPrintImage->Print(this->m_hWnd, m_pCurrentImage, *m_pImageProcParams, CreateDefaultProcessingFlags(), currentFileName)) {
+				HoldDiskChanges();
+				bool bPrinted = m_pPrintImage->Print(this->m_hWnd, m_pCurrentImage, *m_pImageProcParams, CreateDefaultProcessingFlags(), currentFileName);
+				ReleaseDiskChanges();
+				if (bPrinted) {
 					this->Invalidate(FALSE);
 				}
 			}
@@ -2282,6 +2291,10 @@ void CMainDlg::ReleaseDiskChanges() {
 	if (m_bFilelistChangeHeld) {
 		m_bFilelistChangeHeld = false;
 		::PostMessage(m_hWnd, WM_ACTIVE_DIRECTORY_FILELIST_CHANGED, 0, 0);
+	}
+	if (m_bDisplayedFileChangeHeld) {
+		m_bDisplayedFileChangeHeld = false;
+		::PostMessage(m_hWnd, WM_DISPLAYED_FILE_CHANGED_ON_DISK, 0, 0);
 	}
 }
 

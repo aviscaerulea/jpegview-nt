@@ -335,6 +335,7 @@ private:
 	bool m_bSelectZoom;  // keeps track of select-to-zoom mode when CTRL+SHIFT+LMouse
 	bool m_bHoldDiskChanges; // true while a dialog uses the file list or the current image, changes on disk are handled afterwards
 	bool m_bFilelistChangeHeld; // the file list has changed on disk while m_bHoldDiskChanges was set
+	bool m_bDisplayedFileChangeHeld; // the displayed file has changed on disk while m_bHoldDiskChanges was set
 
 	void ExploreFile();
 	bool OpenFileWithDialog(bool bFullScreen, bool bAfterStartup);

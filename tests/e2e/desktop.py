@@ -233,9 +233,9 @@ class App:
         _check(user32.PostMessageW(hwnd, WM_KEYDOWN, key, 0))
         _check(user32.PostMessageW(hwnd, WM_KEYUP, key, 0xC0000000))
 
-    def colors(self, offsets):
-        """クライアント領域の中央から offsets だけ離れた画素の色 (R, G, B) の一覧"""
-        hwnd = self.wait_until(lambda: "ウィンドウの表示", self._windows)[0][0]
+    def colors(self, offsets, title=""):
+        """タイトルに title を含む最初のウィンドウで、クライアント領域の中央から offsets だけ離れた画素の色 (R, G, B) の一覧"""
+        hwnd = self.wait_window(title)
         window, client, origin = wintypes.RECT(), wintypes.RECT(), wintypes.POINT()
         user32.GetWindowRect(hwnd, ctypes.byref(window))
         user32.GetClientRect(hwnd, ctypes.byref(client))
