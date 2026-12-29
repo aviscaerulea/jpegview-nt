@@ -267,6 +267,8 @@ CMainDlg::CMainDlg(bool bForceFullScreen) {
 	m_bWindowBorderless = sp.WindowBorderlessOnStartup();  // unlike AlwaysOnTop, this is set early on initialize as it affects calculations of the window size, position, etc
 	m_bAlwaysOnTop = false;  // default normal window.  this will be set to true when AlwaysOnTop is toggled if set to startup in INI
 	m_bSelectZoom = false;  // this value is set when LButtonDown happens, to be read by LButtonUp
+	m_bHoldDiskChanges = false;
+	m_bFilelistChangeHeld = false;
 
 	m_pPanelMgr = new CPanelMgr();
 	m_pZoomNavigatorCtl = NULL;
@@ -1040,6 +1042,10 @@ LRESULT CMainDlg::OnDisplayedFileChangedOnDisk(UINT /*uMsg*/, WPARAM /*wParam*/,
 }
 
 LRESULT CMainDlg::OnActiveDirectoryFilelistChanged(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/) {
+	if (m_bHoldDiskChanges) {
+		m_bFilelistChangeHeld = true;
+		return 0;
+	}
 	if (CSettingsProvider::This().ReloadWhenDisplayedImageChanged() && m_pFileList != NULL && m_pFileList->CurrentFileExists()) {
 		m_pFileList->Reload(NULL, false);
 		Invalidate(FALSE);
@@ -2265,6 +2271,20 @@ bool CMainDlg::SaveImageNoPrompt(LPCTSTR sFileName, bool bFullSize) {
 	}
 }
 
+// Holds back the changes on disk reported by the directory watcher
+void CMainDlg::HoldDiskChanges() {
+	m_bHoldDiskChanges = true;
+}
+
+// Handles the changes on disk that have been held back
+void CMainDlg::ReleaseDiskChanges() {
+	m_bHoldDiskChanges = false;
+	if (m_bFilelistChangeHeld) {
+		m_bFilelistChangeHeld = false;
+		::PostMessage(m_hWnd, WM_ACTIVE_DIRECTORY_FILELIST_CHANGED, 0, 0);
+	}
+}
+
 void CMainDlg::BatchCopy() {
 	if (m_bMovieMode) {
 		return;
@@ -2272,7 +2292,9 @@ void CMainDlg::BatchCopy() {
 	MouseOn();
 
 	CBatchCopyDlg dlgBatchCopy(*m_pFileList);
+	HoldDiskChanges();
 	dlgBatchCopy.DoModal();
+	ReleaseDiskChanges();
 	this->Invalidate(FALSE);
 }
 

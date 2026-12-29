@@ -225,3 +225,28 @@ def test_サイズ変更のダイアログを開いている間に画像が壊�
     app.command("Resize Image", 1)  # IDOK
     app.wait_closed("Resize Image")
     assert app.quit() == 0
+
+
+def test_一括リネームのダイアログを開いている間にファイルが増えても_選んだファイルだけを改名する(launch, folder):
+    folder("rgb.png", "3.png")
+    path = folder("rgb.png", "2.png")
+    app = launch(path, ReloadWhenDisplayedImageChanged="true", CopyRenamePattern="renamed-%f")
+    app.wait_title(path.name)
+    wait_colors(app, COLORS)
+    app.press(ord("B"))
+    app.wait_window("Batch rename/copy of files")
+    app.command("Batch rename/copy of files", 1013)  # IDC_SELECTALL
+    folder("rgb.png", "1.png")
+    time.sleep(1)  # 増えたファイルの通知が処理されるのを待つ
+    app.command("Batch rename/copy of files", 1003)  # IDC_RENAME
+    expected = ["1.png", "renamed-2.png", "renamed-3.png"]
+
+    def names():
+        return sorted(file.name for file in folder.path.iterdir())
+
+    app.wait_until(lambda: f"ファイル名が {expected}（今は {names()}）", lambda: names() == expected)
+    app.command("Batch rename/copy of files", 1005)  # IDC_CANCEL
+    app.wait_closed("Batch rename/copy of files")
+    app.press(VK_LEFT)
+    app.wait_title("1.png")
+    assert app.quit() == 0

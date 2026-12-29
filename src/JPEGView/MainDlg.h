@@ -333,6 +333,8 @@ private:
 	bool m_bWindowBorderless;
 	bool m_bAlwaysOnTop;
 	bool m_bSelectZoom;  // keeps track of select-to-zoom mode when CTRL+SHIFT+LMouse
+	bool m_bHoldDiskChanges; // true while a dialog uses the file list or the current image, changes on disk are handled afterwards
+	bool m_bFilelistChangeHeld; // the file list has changed on disk while m_bHoldDiskChanges was set
 
 	void ExploreFile();
 	bool OpenFileWithDialog(bool bFullScreen, bool bAfterStartup);
@@ -340,6 +342,8 @@ private:
 	void WatchStartupFolder();
 	bool SaveImage(bool bFullSize);
 	bool SaveImageNoPrompt(LPCTSTR sFileName, bool bFullSize);
+	void HoldDiskChanges();
+	void ReleaseDiskChanges();
 	void BatchCopy();
 	void SetAsDefaultViewer();
 	void HandleUserCommands(uint32 virtualKeyCode);
