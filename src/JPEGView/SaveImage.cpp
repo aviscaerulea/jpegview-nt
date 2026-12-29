@@ -346,7 +346,20 @@ static bool ReplaceWithTempFile(LPCTSTR sFileName, LPCTSTR sTempName) {
 	if (::GetFileAttributes(sFileName) == INVALID_FILE_ATTRIBUTES) {
 		return ::MoveFile(sTempName, sFileName) != 0;
 	}
-	return ::ReplaceFile(sFileName, sTempName, NULL, REPLACEFILE_IGNORE_MERGE_ERRORS, NULL, NULL) != 0;
+	CString sBackupName = GetTempFileNameInSameFolder(sFileName);
+	if (sBackupName.IsEmpty()) {
+		return false;
+	}
+	if (::ReplaceFile(sFileName, sTempName, sBackupName, REPLACEFILE_IGNORE_MERGE_ERRORS, NULL, NULL)) {
+		::DeleteFile(sBackupName);
+		return true;
+	}
+	if (::GetLastError() == ERROR_UNABLE_TO_MOVE_REPLACEMENT_2) {
+		::MoveFile(sBackupName, sFileName);
+	} else {
+		::DeleteFile(sBackupName);
+	}
+	return false;
 }
 
 bool CSaveImage::SaveImage(LPCTSTR sFileName, CJPEGImage * pImage, const CImageProcessingParams& procParams,

@@ -111,6 +111,8 @@ TEST_CASE("同じ名前へ 2 回保存しても、上書きできる") {
 			CheckQuadrants(*saved.Image);
 		}
 	}
+	CFindFile find;
+	CHECK_FALSE(find.FindFile(temp.Path(_T("jpv*.tmp"))));
 }
 
 TEST_CASE("同じフォルダーへ同時に保存しても、画像が入れ替わらない") {
