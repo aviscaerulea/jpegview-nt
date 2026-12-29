@@ -38,6 +38,8 @@ float* CSettingsProvider::ColorCorrectionAmounts() {
 }
 
 CSettingsProvider::CSettingsProvider(void) {
+	::InitializeCriticalSection(&m_csFileEndingsRAW);
+
 	// parse command line to find the process startup path
 	LPTSTR pCmdLine = ::GetCommandLine();
 	LPTSTR pStart = pCmdLine;
@@ -372,6 +374,16 @@ CSettingsProvider::CSettingsProvider(void) {
 		}
 	} while (nGapIndex <= 2);
 	
+}
+
+CString CSettingsProvider::FileEndingsRAW() {
+	Helpers::CAutoCriticalSection lock(m_csFileEndingsRAW);
+	return CString((LPCTSTR)m_sFileEndingsRAW);
+}
+
+void CSettingsProvider::AddTemporaryRAWFileEnding(LPCTSTR sEnding) {
+	Helpers::CAutoCriticalSection lock(m_csFileEndingsRAW);
+	m_sFileEndingsRAW += CString(_T(";*.")) + sEnding;
 }
 
 CImageProcessingParams CSettingsProvider::LandscapeModeParams(const CImageProcessingParams& templParams) {

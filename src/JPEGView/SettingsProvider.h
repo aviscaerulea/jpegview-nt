@@ -77,8 +77,8 @@ public:
 	int WEBPSaveQuality() { return m_nWEBPSaveQuality; }
 	LPCTSTR DefaultSaveFormat() { return m_sDefaultSaveFormat; }
 	LPCTSTR FilesProcessedByWIC() { return m_sFilesProcessedByWIC; }
-	LPCTSTR FileEndingsRAW() { return m_sFileEndingsRAW; }
-	void AddTemporaryRAWFileEnding(LPCTSTR sEnding) { m_sFileEndingsRAW += CString(_T(";*.")) + sEnding; }
+	CString FileEndingsRAW();
+	void AddTemporaryRAWFileEnding(LPCTSTR sEnding);
 	int DisplayFullSizeRAW() { return m_nDisplayFullSizeRAW; }
 	bool CreateParamDBEntryOnSave() { return m_bCreateParamDBEntryOnSave; }
 	bool SaveWithoutPrompt() { return m_bSaveWithoutPrompt; }
@@ -250,6 +250,7 @@ private:
 	CString m_sDefaultSaveFormat;
 	CString m_sFilesProcessedByWIC;
 	CString m_sFileEndingsRAW;
+	CRITICAL_SECTION m_csFileEndingsRAW; // the image load threads read the RAW file endings
 	int m_nDisplayFullSizeRAW;
 	bool m_bCreateParamDBEntryOnSave;
 	bool m_bWrapAroundFolder;
