@@ -7,6 +7,7 @@
 # 引数: なし（pytest から実行する）
 # ==================================================
 
+import itertools
 import shutil
 import time
 
@@ -145,11 +146,13 @@ def test_途中で切れた画像を通り過ぎて次の画像を表示する(l
 
 
 def displayed_colors(app, name):
-    """name の画像が表示されるまで待ち、4 区画の色を返す。背景色は黒"""
+    """name の画像の 4 区画が互いに違う色で表示されるまで待ち、その色を返す"""
     app.wait_title(name)
     return app.wait_until(
-        lambda: f"4 区画の表示（今は {app.colors(QUADRANT_CENTERS)}）",
-        lambda: (colors := app.colors(QUADRANT_CENTERS)) and all(sum(c) > 0 for c in colors) and colors,
+        lambda: f"4 区画が互いに違う色（今は {app.colors(QUADRANT_CENTERS)}）",
+        lambda: (colors := app.colors(QUADRANT_CENTERS))
+        and not any(matches([a], [b], 5) for a, b in itertools.combinations(colors, 2))
+        and colors,
     )
 
 
@@ -158,9 +161,6 @@ def test_モノクロの_RAW_は_埋め込みの色プロファイルを使う�
     app = launch(path)
     expected = displayed_colors(app, path.name)
     assert app.quit() == 0
-    for i, first in enumerate(expected):
-        for second in expected[i + 1:]:
-            assert not matches([first], [second], 5), f"区画の色が区別できない：{expected}"
     app = launch(path, UseEmbeddedColorProfiles="true")
     app.wait_title(path.name)
     wait_colors(app, expected)
