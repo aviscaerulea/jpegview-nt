@@ -514,11 +514,18 @@ static void AlphaBlendBackgroundParallel(uint32* pImage32, int nTotalPixels) {
 		int endIdx = min(startIdx + nPixelsPerThread, nTotalPixels);
 		if (startIdx >= nTotalPixels) break;
 
-		threads.emplace_back([pImage32, startIdx, endIdx, bgColor]() {
-			for (int i = startIdx; i < endIdx; i++) {
+		try {
+			threads.emplace_back([pImage32, startIdx, endIdx, bgColor]() {
+				for (int i = startIdx; i < endIdx; i++) {
+					pImage32[i] = Helpers::AlphaBlendBackground(pImage32[i], bgColor);
+				}
+			});
+		} catch (const std::exception&) {
+			for (int i = startIdx; i < nTotalPixels; i++) {
 				pImage32[i] = Helpers::AlphaBlendBackground(pImage32[i], bgColor);
 			}
-		});
+			break;
+		}
 	}
 
 	// 全スレッドの完了を待機
