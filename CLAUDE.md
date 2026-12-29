@@ -61,9 +61,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 サードパーティライブラリの再ビルドが必要な場合は `extras/scripts/build-*.bat` を使用する。NASM、CMake、Python、meson、ninja が必要。
 
-静的 lib（`/MT`）は `/GL` を付けずにビルドする。VS2026 の `/GL` 付き lib は、リリースに使う v143 のリンカで読めない。同梱物の版は、文書でなく lib や DLL の中の版文字列で確かめる。
+静的 lib（`/MT`）は `/GL` を付けずにビルドする。VS2026 の `/GL` 付き lib は、リリースに使う v143 のリンカで読めない。同梱物の版は、文書でなく lib や DLL の中の版文字列で確かめる。版文字列を持たない libwebp、libjxl、brotli、lcms2 は、版を返す関数（`JxlDecoderVersion` など）の値で確かめる。
 
-**重要**: ビルドコマンドは**必ずソリューションファイル（`src/JPEGView.sln`）を指定**すること。プロジェクトファイル（`src/JPEGView/JPEGView.vcxproj`）を直接ビルドすると、`$(SolutionDir)` マクロが正しく展開されず、ポストビルドイベントで「指定されたパスが見つかりません」エラーが発生する。
+製品のビルドコマンドには、ソリューションファイル（`src/JPEGView.sln`）を指定する。プロジェクトファイル（`src/JPEGView/JPEGView.vcxproj`）を直接ビルドすると、`$(SolutionDir)` マクロが正しく展開されず、ポストビルドイベントで「指定されたパスが見つかりません」エラーが発生する。
 
 正しいビルドコマンド例（v143 が入った VS では `/p:PlatformToolset=v145` を省略できる）:
 ```pwsh
@@ -80,21 +80,6 @@ task build                                    # Release|x64 リビルド（v145�
 task test                                     # 単体テストと E2E テスト（変更のある分だけビルドしてから実行）
 task release VERSION=1.3.46.0-20260215.1      # フルリリース（release.ps1 を実行）
 ```
-
-## テスト
-
-| 種類 | 場所 | 確かめること |
-|---|---|---|
-| 単体（doctest） | `tests/unit/` | 製品のソースを直接ビルドし、デコード、壊れた画像、EXIF、保存、拡大縮小、ファイル一覧、画像のキャッシュ、フォルダーの監視を確かめる |
-| E2E（pytest） | `tests/e2e/` | 見えないデスクトップで実物の `JPEGView.exe` を起動し、キー操作の結果を画面の画素とタイトルで確かめる |
-
-- 実行：`task test`、`task test:unit`、`task test:e2e`。CI は `.github/workflows/test.yml`
-- 画像は `tests/fixtures/fixtures-generate.py` が作る。160x120（`alpha-large.png` だけは 800x600）を 4 分割し、左上から赤、緑、青、黄で塗る
-- E2E は exe 一式を一時フォルダーへ写して専用の INI で動かすため、利用者の設定、パラメータ DB、起動中の JPEGView に影響しない
-- 壊れた画像の単体テストは画像を乱数で壊す。`JPEGVIEW_TEST_MUTATIONS`（1 画像あたりの回数）と `JPEGVIEW_TEST_SEED` で増やせる
-- メモリ破壊の検査は `/p:Asan=true` でビルドする（VS の AddressSanitizer コンポーネントが必要）
-- 応答しなくなったデコードは、単体テストが 30 秒、E2E が 20 秒で失敗にする
-- 切り替え中に届いたキーは製品が捨てるため、E2E のキー送信は前の処理の終了を待ってから行う
 
 ### mimalloc 統合
 
@@ -151,6 +136,16 @@ JPEGView は mimalloc メモリアロケータを使用してメモリ割り当�
 - **AdditionalOptions**: `/INCLUDE:mi_version`（override 機能を有効化）
 
 リンカーは `LibraryPath` に追加した `$(ProjectDir)mimalloc\lib64`（`src/JPEGView/mimalloc/lib64/`）から mimalloc.lib を見つける。
+
+## テスト
+
+| 種類 | 場所 | 確かめること |
+|---|---|---|
+| 単体（doctest） | `tests/unit/` | 製品のソースを直接ビルドし、デコード、壊れた画像、EXIF、保存、拡大縮小、ファイル一覧、画像のキャッシュ、フォルダーの監視を確かめる |
+| E2E（pytest） | `tests/e2e/` | 見えないデスクトップで実物の `JPEGView.exe` を起動し、キー操作の結果を画面の画素とタイトルで確かめる |
+
+実行は `task test`、`task test:unit`、`task test:e2e` で、CI は `.github/workflows/test.yml` が担う。
+テスト画像、乱数、メモリ破壊の検査（ASan）の扱いは `tests/CLAUDE.md` にある。
 
 ## アーキテクチャ
 

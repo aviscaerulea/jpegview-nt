@@ -1,6 +1,7 @@
 @echo off
 
 setlocal
+REM this builds zlib and libpng (with the APNG patch) and replaces the libs in the JPEGView src folder
 
 SET XSRC_DIR=%~dp0..\..\src\JPEGView\libpng-apng
 SET XPATCH_DIR=%~dp0..\third_party\libpng-apng.src-patch
