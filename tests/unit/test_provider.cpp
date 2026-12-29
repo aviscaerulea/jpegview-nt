@@ -1,4 +1,5 @@
 #include "support.h"
+#include "FileList.h"
 #include "JPEGImage.h"
 #include "JPEGProvider.h"
 #include "ProcessParams.h"
@@ -10,10 +11,11 @@ static CProcessParams Params() {
 		Helpers::ZM_FitToScreenNoZoom, CPoint(0, 0), processing, PFLAG_HighQualityResampling);
 }
 
-// 先読みをしない読み込みの要求
-static CJPEGImage* Request(CJPEGProvider& provider, LPCTSTR path, int frame = 0) {
+// 読み込みの要求。list を渡すと前方向の先読みをし、渡さなければ先読みをしない
+static CJPEGImage* Request(CJPEGProvider& provider, LPCTSTR path, int frame = 0, CFileList* list = NULL) {
 	bool outOfMemory, exceptionError;
-	return provider.RequestImage(NULL, CJPEGProvider::NONE, path, frame, Params(), outOfMemory, exceptionError);
+	CJPEGProvider::EReadAheadDirection direction = list == NULL ? CJPEGProvider::NONE : CJPEGProvider::FORWARD;
+	return provider.RequestImage(list, direction, path, frame, Params(), outOfMemory, exceptionError);
 }
 
 TEST_CASE("読み込みに失敗した画像は、キャッシュの枠を占め続けない") {
@@ -77,4 +79,23 @@ TEST_CASE("書き換えたアニメーションは、全消去の後に新しい
 		CHECK_FALSE(image->IsAnimation());
 		provider.NotifyNotUsed(image);
 	}
+}
+
+TEST_CASE("読み終えた先読みの画像は、全消去の後に新しい内容を読む") {
+	TempDir temp;
+	const Bytes png = ReadBytes(FixturePath(_T("rgb.png")));
+	CString a = temp.Write(_T("a.png"), png);
+	CString b = temp.Write(_T("b.png"), png);
+	CFileList list(a, Helpers::FS_FileName, true, true);
+	CJPEGProvider provider(NULL, 1, 3);
+	CJPEGImage* imageA = Request(provider, a, 0, &list);
+	REQUIRE_UNARY(imageA != nullptr);
+	::Sleep(1000);
+	provider.NotifyNotUsed(imageA);
+	temp.Write(_T("b.png"), ReadBytes(FixturePath(_T("alpha-large.png"))));
+	provider.ClearAllRequests();
+	CJPEGImage* imageB = Request(provider, b);
+	REQUIRE_UNARY(imageB != nullptr);
+	CHECK(imageB->OrigWidth() == 800);
+	provider.NotifyNotUsed(imageB);
 }

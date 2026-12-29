@@ -179,6 +179,11 @@ void CJPEGProvider::ClearRequestsOfFile(LPCTSTR strFileName) {
 
 void CJPEGProvider::ClearAllRequests() {
 	ClearFailedRequests();
+	for (CImageRequest* pRequest : m_requestList) {
+		if (!pRequest->Ready) {
+			pRequest->Deleted = true;
+		}
+	}
 	bool bFound;
 	do {
 		bFound = false;
