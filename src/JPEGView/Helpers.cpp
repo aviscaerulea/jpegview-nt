@@ -392,8 +392,8 @@ void* FindJPEGMarker(void* pJPEGStream, int nStreamLength, unsigned char nMarker
 	do {
 		if (pStream[nIndex] == 0xFF) {
 			// block header found, skip padding bytes
-			while (pStream[nIndex] == 0xFF && nIndex < nStreamLength) nIndex++;
-			if (pStream[nIndex] == 0 || pStream[nIndex] == nMarker) {
+			while (nIndex < nStreamLength && pStream[nIndex] == 0xFF) nIndex++;
+			if (nIndex >= nStreamLength || pStream[nIndex] == 0 || pStream[nIndex] == nMarker) {
 				break; // 0xFF 0x00 is part of pixel block, break
 			} else {
 				// it's a block marker, read length of block and skip the block
@@ -409,6 +409,9 @@ void* FindJPEGMarker(void* pJPEGStream, int nStreamLength, unsigned char nMarker
 		}
 	} while (nIndex < nStreamLength);
 
+	if (nIndex >= nStreamLength) {
+		return NULL;
+	}
 	if (nMarker == 0 || (pStream[nIndex] == nMarker && pStream[nIndex-1] == 0xFF)) {
 		return &(pStream[nIndex-1]); // place on marker start
 	} else {
@@ -418,7 +421,11 @@ void* FindJPEGMarker(void* pJPEGStream, int nStreamLength, unsigned char nMarker
 
 void* FindEXIFBlock(void* pJPEGStream, int nStreamLength) {
 	uint8* pEXIFBlock = (uint8*)Helpers::FindJPEGMarker(pJPEGStream, nStreamLength, 0xE1);
-	if (pEXIFBlock != NULL && strncmp((const char*)(pEXIFBlock + 4), "Exif", 4) != 0) {
+	if (pEXIFBlock == NULL) {
+		return NULL;
+	}
+	int nRemaining = nStreamLength - (int)(pEXIFBlock - (uint8*)pJPEGStream);
+	if (nRemaining < 10 || pEXIFBlock[2]*256 + pEXIFBlock[3] + 2 > nRemaining || strncmp((const char*)(pEXIFBlock + 4), "Exif", 4) != 0) {
 		return NULL;
 	}
 	return pEXIFBlock;
@@ -480,9 +487,13 @@ CString GetJPEGComment(void* pJPEGStream, int nStreamLength) {
 	if (pCommentSeg == NULL) {
 		return CString("");
 	}
+	int nRemaining = nStreamLength - (int)(pCommentSeg - (uint8*)pJPEGStream);
+	if (nRemaining < 4) {
+		return CString("");
+	}
 	pCommentSeg += 2;
 	int nCommentLen = pCommentSeg[0]*256 + pCommentSeg[1] - 2;
-	if (nCommentLen <= 0) {
+	if (nCommentLen <= 0 || nCommentLen > nRemaining - 4) {
 		return CString("");
 	}
 
@@ -743,22 +754,16 @@ LPCTSTR ConvertTransitionEffectToString(ETransitionEffect effect) {
 }
 
 static bool IsInFileEndingList(LPCTSTR sFileEndings, LPCTSTR sEnding) {
-	const int BUFFER_SIZE = 256;
-	TCHAR buffer[BUFFER_SIZE];
-	_tcsncpy_s(buffer, BUFFER_SIZE, sFileEndings, _TRUNCATE);
-	LPTSTR sStart = buffer, sCurrent = buffer;
-	while (*sCurrent != 0) {
-		while (*sCurrent != 0 && *sCurrent != _T(';')) {
-			sCurrent++;
-		}
-		if (*sCurrent == _T(';')) {
-			*sCurrent = 0;
-			sCurrent++;
-		}
-		if (_tcsicmp(sStart + 1, sEnding - 1) == 0) {
+	size_t nEndingLen = _tcslen(sEnding);
+	LPCTSTR sStart = sFileEndings;
+	while (*sStart != 0) {
+		LPCTSTR sEnd = _tcschr(sStart, _T(';'));
+		size_t nLen = (sEnd != NULL) ? sEnd - sStart : _tcslen(sStart);
+		// the endings in the list have the form '*.abc'
+		if (nLen == nEndingLen + 2 && _tcsnicmp(sStart + 2, sEnding, nEndingLen) == 0) {
 			return true;
 		}
-		sStart = sCurrent;
+		sStart += nLen + (sEnd != NULL ? 1 : 0);
 	}
 	return false;
 }
