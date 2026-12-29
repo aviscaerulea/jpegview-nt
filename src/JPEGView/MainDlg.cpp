@@ -270,6 +270,7 @@ CMainDlg::CMainDlg(bool bForceFullScreen) {
 	m_bHoldDiskChanges = false;
 	m_bFilelistChangeHeld = false;
 	m_bDisplayedFileChangeHeld = false;
+	m_nFileListGeneration = 0;
 
 	m_pPanelMgr = new CPanelMgr();
 	m_pZoomNavigatorCtl = NULL;
@@ -1450,12 +1451,13 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 						IDYES == ::MessageBox(m_hWnd, CString(CNLS::GetString(_T("Do you really want to delete the current image file on disk?"))) + _T("\n") + currentFileName, CNLS::GetString(_T("Confirm")), MB_YESNOCANCEL | MB_ICONWARNING)) {
 						CFileList* fileListOfDeletedImage = m_pFileList;
 						const int nIndexOfDeletedImage = m_pFileList->CurrentIndex();
+						const int nFileListGeneration = m_nFileListGeneration;
 						GotoImage(POS_AwayFromCurrent, NO_REQUEST);
 						const bool bDeleted = m_pFileList->DeleteFile(currentFileName);
 						if (m_pJPEGProvider == NULL) {
 							break;
 						}
-						if (!m_pFileList->IsInChain(fileListOfDeletedImage)) {
+						if (m_nFileListGeneration != nFileListGeneration || !m_pFileList->IsInChain(fileListOfDeletedImage)) {
 							if (bDeleted) {
 								m_pFileList->Reload(NULL, false);
 								Invalidate();
@@ -2204,6 +2206,7 @@ void CMainDlg::OpenFile(LPCTSTR sFileName, bool bAfterStartup) {
 	m_sStartupFile = sFileName;
 	WatchStartupFolder();
 	m_pFileList = new CFileList(m_sStartupFile, eOldSorting, oOldAscending, CSettingsProvider::This().WrapAroundFolder());
+	m_nFileListGeneration++;
 	// free current image and all read ahead images
 	InitParametersForNewImage();
 	m_pJPEGProvider->NotifyNotUsed(m_pCurrentImage);

@@ -336,6 +336,7 @@ private:
 	bool m_bHoldDiskChanges; // true while a dialog uses the file list or the current image, changes on disk are handled afterwards
 	bool m_bFilelistChangeHeld; // the file list has changed on disk while m_bHoldDiskChanges was set
 	bool m_bDisplayedFileChangeHeld; // the displayed file has changed on disk while m_bHoldDiskChanges was set
+	int m_nFileListGeneration; // number of times OpenFile() has replaced m_pFileList, a new list can have the address of the deleted one
 
 	void ExploreFile();
 	bool OpenFileWithDialog(bool bFullScreen, bool bAfterStartup);
