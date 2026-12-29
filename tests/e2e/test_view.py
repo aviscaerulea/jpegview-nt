@@ -220,7 +220,7 @@ def test_先読みで次のフォルダーを調べても_表示中の画像の�
     assert app.quit() == 0
 
 
-def test_サイズ変更のダイアログを開いている間に画像が壊れても_OK_で異常終了しない(launch, folder):
+def test_サイズ変更のダイアログを開いている間に画像が壊れても_閉じるまで反映せず_OK_で異常終了しない(launch, folder):
     path = folder("rgb.png", "1.png")
     app = launch(path, ReloadWhenDisplayedImageChanged="true")
     app.wait_title(path.name)
@@ -228,8 +228,30 @@ def test_サイズ変更のダイアログを開いている間に画像が壊�
     app.press(ord("E"))
     app.wait_window("Resize Image")
     path.write_bytes(b"\0")
-    app.wait_closed(path.name)
+    time.sleep(2)  # 書き換えの通知が処理されるのを待つ
+    colors = app.colors(QUADRANT_CENTERS, "JPEGView-nt")
+    assert matches(colors, COLORS, 20), f"ダイアログを開いている間に再読み込みした：{colors}"
     app.command("Resize Image", 1)  # IDOK
+    app.wait_closed("Resize Image")
+    app.wait_closed(path.name)  # 壊れた内容を読むと、タイトルからファイル名が消える
+    assert app.quit() == 0
+
+
+def test_スライドショー中にサイズ変更のダイアログを開くと_画像が切り替わらない(launch, folder):
+    path = folder("rgb.png", "1.png")
+    folder("alpha.png", "2.png")
+    app = launch(path)
+    app.wait_title(path.name)
+    wait_colors(app, COLORS)
+    app.press(ord("2"))  # 2 秒間隔のスライドショー
+    app.press(ord("E"))
+    app.wait_window("Resize Image")
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        colors = app.colors(QUADRANT_CENTERS, "JPEGView-nt")
+        assert matches(colors, COLORS, 20), f"ダイアログを開いている間に画像が切り替わった：{colors}"
+        time.sleep(0.05)
+    app.command("Resize Image", 2)  # IDCANCEL
     app.wait_closed("Resize Image")
     assert app.quit() == 0
 

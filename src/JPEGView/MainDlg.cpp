@@ -1644,9 +1644,13 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			break;
 		case IDM_CHANGESIZE:
 			if (m_pCurrentImage != NULL) {
+				StopMovieMode();
 				MouseOn();
 				CResizeDlg dlgResize(m_pCurrentImage->OrigSize());
-				if (dlgResize.DoModal(m_hWnd) == IDOK && m_pCurrentImage != NULL) {
+				HoldDiskChanges();
+				const bool bResize = dlgResize.DoModal(m_hWnd) == IDOK;
+				ReleaseDiskChanges();
+				if (bResize && m_pCurrentImage != NULL) {
 					HCURSOR hOldCursor = ::SetCursor(::LoadCursor(NULL, IDC_WAIT));
 					m_pCurrentImage->ResizeOriginalPixels(dlgResize.GetFilter(), dlgResize.GetNewSize());
 					::SetCursor(hOldCursor);
