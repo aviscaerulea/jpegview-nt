@@ -122,6 +122,8 @@ void SvgReader::CalculateFitSize(float svgWidth, float svgHeight,
 		outHeight = MAX_IMAGE_DIMENSION;
 		outWidth = (int)(outWidth * ratio);
 	}
+	outWidth = max(1, outWidth);
+	outHeight = max(1, outHeight);
 }
 
 void* SvgReader::ReadImage(int& width, int& height, int& bpp,

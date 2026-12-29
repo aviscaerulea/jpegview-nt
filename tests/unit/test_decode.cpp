@@ -366,3 +366,28 @@ TEST_CASE("HEIC の EXIF は、TIFF の前の識別子の有無によらず読�
 	TempDir temp;
 	CheckCameraModel(loader, temp.Write(_T("plain-tiff.heic"), data));
 }
+
+// 文字列のバイト列
+static Bytes Text(const std::string& text) {
+	return Bytes(text.begin(), text.end());
+}
+
+TEST_CASE("極端に細長い SVG を、1 画素以上の大きさで読む") {
+	TempDir temp;
+	Loader loader;
+	struct { LPCTSTR Name; const char* Width; const char* Height; } cases[] = {
+		{ _T("tall.svg"), "1", "100000" },
+		{ _T("wide.svg"), "100000", "1" },
+	};
+	for (const auto& c : cases) {
+		CAPTURE(ToUtf8(c.Name));
+		std::string svg = std::string("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"") + c.Width + "\" height=\"" + c.Height +
+			"\"><rect width=\"100%\" height=\"100%\" fill=\"red\"/></svg>";
+		LoadResult result = loader.Load(temp.Write(c.Name, Text(svg)));
+		CHECK_UNARY(result.Image != nullptr);
+		if (result.Image) {
+			CHECK(result.Image->OrigWidth() >= 1);
+			CHECK(result.Image->OrigHeight() >= 1);
+		}
+	}
+}
