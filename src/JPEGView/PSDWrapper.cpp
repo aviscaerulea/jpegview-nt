@@ -507,6 +507,10 @@ CJPEGImage* PsdReader::ReadThumb(LPCTSTR strFileName, bool& bOutOfMemory)
 						ThrowIf(true);
 					}
 
+					delete[] pPixelData;
+					pPixelData = NULL;
+					delete[] pBuffer;
+					pBuffer = NULL;
 					pBuffer = new(std::nothrow) char[nJpegSize];
 					if (pBuffer == NULL) {
 						bOutOfMemory = true;

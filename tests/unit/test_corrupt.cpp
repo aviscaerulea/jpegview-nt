@@ -171,3 +171,32 @@ TEST_CASE("ICC プロファイルを複数持つ PSD を読み返しても、メ
 	}
 	CHECK(PrivateUsage() < before + 64 * 1024 * 1024);
 }
+
+TEST_CASE("サムネイルを複数持つ PSD を読み返しても、メモリが増え続けない") {
+	// サムネイルのブロックは、28 バイトのヘッダーの後に JPEG が続く
+	Bytes data(28, 0);
+	Bytes jpeg = ReadBytes(FixturePath(_T("baseline.jpg")));
+	data.insert(data.end(), jpeg.begin(), jpeg.end());
+	Bytes blocks;
+	for (int i = 0; i < 1000; i++) {
+		Bytes block = ResourceBlock(i % 2 == 0 ? 0x0409 : 0x040c, (unsigned int)data.size(), data);
+		blocks.insert(blocks.end(), block.begin(), block.end());
+	}
+	Bytes psd = InsertResources(blocks);
+	// 深度を 16 にすると、埋め込みサムネイルを表示する
+	psd[23] = 16;
+	TempDir temp;
+	Loader loader;
+	CString path = temp.Write(_T("thumbs.psd"), psd);
+	size_t before = 0;
+	for (int i = 0; i < 3; i++) {
+		LoadResult result = loader.Load(path);
+		REQUIRE(result.Image);
+		CheckQuadrants(*result.Image);
+		result.Image.reset();
+		if (i == 0) {
+			before = PrivateUsage();
+		}
+	}
+	CHECK(PrivateUsage() < before + 32 * 1024 * 1024);
+}
