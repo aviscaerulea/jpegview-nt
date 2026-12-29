@@ -1382,7 +1382,8 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 		case IDM_PRINT:
 			if (m_pCurrentImage != NULL) {
 				StopAnimation(); // stop any running animation
-				if (m_pPrintImage->Print(this->m_hWnd, m_pCurrentImage, *m_pImageProcParams, CreateDefaultProcessingFlags(), m_pFileList->Current())) {
+				const CString currentFileName(m_pFileList->Current());
+				if (m_pPrintImage->Print(this->m_hWnd, m_pCurrentImage, *m_pImageProcParams, CreateDefaultProcessingFlags(), currentFileName)) {
 					this->Invalidate(FALSE);
 				}
 			}
@@ -1421,22 +1422,25 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 		case IDM_MOVE_TO_RECYCLE_BIN_CONFIRM_PERMANENT_DELETE:
 			MouseOn();
 			if (m_pCurrentImage != NULL && m_pFileList != NULL && !m_pCurrentImage->IsClipboardImage() && sp.AllowFileDeletion()) {
-				LPCTSTR currentFileName = CurrentFileName(false);
-				bool noConfirmation = nCommand == IDM_MOVE_TO_RECYCLE_BIN ||
-					(nCommand == IDM_MOVE_TO_RECYCLE_BIN_CONFIRM_PERMANENT_DELETE && CFileList::DriveHasRecycleBin(currentFileName));
-				if (noConfirmation ||
-					IDYES == ::MessageBox(m_hWnd, CString(CNLS::GetString(_T("Do you really want to delete the current image file on disk?"))) + _T("\n") + currentFileName, CNLS::GetString(_T("Confirm")), MB_YESNOCANCEL | MB_ICONWARNING)) {
-					CFileList* fileListOfDeletedImage = m_pFileList;
-					GotoImage(POS_AwayFromCurrent, NO_REQUEST);
-					if (m_pFileList->DeleteFile(currentFileName)) {
-						fileListOfDeletedImage->Reload(NULL, false);
-						m_pFileList->DeleteHistory(true);
-						Invalidate();
-						GotoImage(POS_Current);
-					} else {
-						Invalidate();
-						if (m_pFileList->Current() == NULL) GotoImage(POS_First);
-						else GotoImage(POS_Previous);
+				// a copy, the file list can be rebuilt while the message box is open
+				const CString currentFileName(CurrentFileName(false));
+				if (!currentFileName.IsEmpty()) {
+					bool noConfirmation = nCommand == IDM_MOVE_TO_RECYCLE_BIN ||
+						(nCommand == IDM_MOVE_TO_RECYCLE_BIN_CONFIRM_PERMANENT_DELETE && CFileList::DriveHasRecycleBin(currentFileName));
+					if (noConfirmation ||
+						IDYES == ::MessageBox(m_hWnd, CString(CNLS::GetString(_T("Do you really want to delete the current image file on disk?"))) + _T("\n") + currentFileName, CNLS::GetString(_T("Confirm")), MB_YESNOCANCEL | MB_ICONWARNING)) {
+						CFileList* fileListOfDeletedImage = m_pFileList;
+						GotoImage(POS_AwayFromCurrent, NO_REQUEST);
+						if (m_pFileList->DeleteFile(currentFileName)) {
+							fileListOfDeletedImage->Reload(NULL, false);
+							m_pFileList->DeleteHistory(true);
+							Invalidate();
+							GotoImage(POS_Current);
+						} else {
+							Invalidate();
+							if (m_pFileList->Current() == NULL) GotoImage(POS_First);
+							else GotoImage(POS_Previous);
+						}
 					}
 				}
 			}
@@ -2312,8 +2316,8 @@ void CMainDlg::HandleUserCommands(uint32 virtualKeyCode) {
 
 void CMainDlg::ExecuteUserCommand(CUserCommand* pUserCommand) {
 	MouseOn();
-	LPCTSTR sCurrentFileName = CurrentFileName(false);
-	if (pUserCommand != NULL && pUserCommand->CanExecute(this->m_hWnd, sCurrentFileName)) {
+	const CString sCurrentFileName(CurrentFileName(false));
+	if (pUserCommand != NULL && !sCurrentFileName.IsEmpty() && pUserCommand->CanExecute(this->m_hWnd, sCurrentFileName)) {
 		bool bReloadCurrent = false;
 		// First go to next, then execute the command and reload current file.
 		// Otherwise we get into troubles when the current image was deleted or moved.
