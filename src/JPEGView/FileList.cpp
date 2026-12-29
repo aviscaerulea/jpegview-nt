@@ -450,16 +450,21 @@ CFileList* CFileList::AwayFromCurrent() {
 	}
 }
 
-bool CFileList::GotoFile(LPCTSTR sFileName) {
+bool CFileList::GotoFile(LPCTSTR sFileName, int nPreferredIndex) {
+	std::list<CFileDesc>::iterator iterFound = m_fileList.end();
 	std::list<CFileDesc>::iterator iter;
-	for (iter = m_fileList.begin( ); iter != m_fileList.end( ); iter++ ) {
-		if (_tcsicmp(sFileName, iter->GetName()) == 0) {
-			m_nMarkedIndexShow = -1;
-			m_iter = iter;
-			return true;
+	int nIndex = 0;
+	for (iter = m_fileList.begin( ); iter != m_fileList.end( ); iter++, nIndex++ ) {
+		if ((iterFound == m_fileList.end() || nIndex == nPreferredIndex) && _tcsicmp(sFileName, iter->GetName()) == 0) {
+			iterFound = iter;
 		}
 	}
-	return false;
+	if (iterFound == m_fileList.end()) {
+		return false;
+	}
+	m_nMarkedIndexShow = -1;
+	m_iter = iterFound;
+	return true;
 }
 
 LPCTSTR CFileList::Current() const {

@@ -107,6 +107,26 @@ TEST_CASE("別のフォルダーにある同じ名前のファイルを区別す
 	CHECK(ToUtf8(list.Current()) == ToUtf8(firstPath));
 }
 
+TEST_CASE("同じファイルを複数回載せた一覧で、離れる前の位置へ戻れる") {
+	TempDir temp;
+	const CString a = temp.Write(_T("a.png"), Bytes(1, 0));
+	const CString b = temp.Write(_T("b.png"), Bytes(1, 0));
+	const CString c = temp.Write(_T("c.png"), Bytes(1, 0));
+	const std::string paths = ToUtf8(a) + "\r\n" + ToUtf8(b) + "\r\n" + ToUtf8(a) + "\r\n" + ToUtf8(c) + "\r\n";
+	const std::string content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n" + paths;
+	CFileList list(temp.Write(_T("list.txt"), Bytes(content.begin(), content.end())), Helpers::FS_FileName, true, true);
+	list.Next();
+	list.Next();
+	REQUIRE(list.CurrentIndex() == 2);
+	list.AwayFromCurrent();
+	CHECK(list.GotoFile(a, 2));
+	CHECK(list.CurrentIndex() == 2);
+	CHECK(list.GotoFile(a, 1));
+	CHECK(list.CurrentIndex() == 0);
+	CHECK(list.GotoFile(a, 10));
+	CHECK(list.CurrentIndex() == 0);
+}
+
 TEST_CASE("つながったフォルダーの一覧と、無関係の一覧を区別する") {
 	TempDir temp;
 	const CString a = temp.Write(_T("a.png"), Bytes(1, 0));

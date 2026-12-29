@@ -1449,6 +1449,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 					if (noConfirmation ||
 						IDYES == ::MessageBox(m_hWnd, CString(CNLS::GetString(_T("Do you really want to delete the current image file on disk?"))) + _T("\n") + currentFileName, CNLS::GetString(_T("Confirm")), MB_YESNOCANCEL | MB_ICONWARNING)) {
 						CFileList* fileListOfDeletedImage = m_pFileList;
+						const int nIndexOfDeletedImage = m_pFileList->CurrentIndex();
 						GotoImage(POS_AwayFromCurrent, NO_REQUEST);
 						const bool bDeleted = m_pFileList->DeleteFile(currentFileName);
 						if (m_pJPEGProvider == NULL) {
@@ -1467,7 +1468,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 						} else {
 							Invalidate();
 							m_pFileList = fileListOfDeletedImage;
-							if (!m_pFileList->GotoFile(currentFileName) && m_pFileList->Current() == NULL) {
+							if (!m_pFileList->GotoFile(currentFileName, nIndexOfDeletedImage) && m_pFileList->Current() == NULL) {
 								m_pFileList->First();
 							}
 							GotoImage(POS_Current);
