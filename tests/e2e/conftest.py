@@ -9,6 +9,7 @@
 #   --app-dir: JPEGView.exe のあるディレクトリ（既定は Release|x64 のビルド出力）
 # ==================================================
 
+import itertools
 import shutil
 from pathlib import Path
 
@@ -46,12 +47,26 @@ def exe(request, tmp_path_factory):
     return target / "JPEGView.exe"
 
 
+_settings_numbers = itertools.count(1)
+
+
+def write_settings(app_dir, settings):
+    """テスト用の設定の値を settings で置き換えた INI を書き、そのファイル名を返す"""
+    lines = SETTINGS.read_text(encoding="utf-8").splitlines()
+    lines = [line for line in lines if line.partition("=")[0] not in settings]
+    lines += [f"{key}={value}" for key, value in settings.items()]
+    name = f"settings-{next(_settings_numbers)}.ini"
+    (app_dir / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return name
+
+
 @pytest.fixture
 def launch(desktop, exe):
     apps = []
 
-    def start(path):
-        apps.append(App(desktop, exe, path))
+    def start(path, **settings):
+        arguments = ["/ini", write_settings(exe.parent, settings)] if settings else []
+        apps.append(App(desktop, exe, path, *arguments))
         return apps[-1]
 
     yield start

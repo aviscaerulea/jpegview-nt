@@ -153,11 +153,11 @@ class HiddenDesktop:
 class App:
     """見えないデスクトップで動く JPEGView 1 つ"""
 
-    def __init__(self, desktop, exe, path):
+    def __init__(self, desktop, exe, path, *arguments):
         self.desktop = desktop
         startup = StartupInfo(cb=ctypes.sizeof(StartupInfo), lpDesktop=desktop.name)
         process = ProcessInformation()
-        command = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(exe), str(path)]))
+        command = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(exe), str(path), *arguments]))
         _check(kernel32.CreateProcessW(None, command, None, None, False, CREATE_SUSPENDED, None, str(exe.parent),
                                        ctypes.byref(startup), ctypes.byref(process)))
         self.pid = process.dwProcessId

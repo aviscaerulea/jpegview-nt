@@ -50,7 +50,7 @@ CJPEGImage* RawReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory, bool b
 			return NULL;
 		}
 
-		void* transform = ICCProfileTransform::CreateTransform(RawProcessor.imgdata.color.profile, RawProcessor.imgdata.color.profile_length, ICCProfileTransform::FORMAT_BGR);
+		void* transform = (colors == 3) ? ICCProfileTransform::CreateTransform(RawProcessor.imgdata.color.profile, RawProcessor.imgdata.color.profile_length, ICCProfileTransform::FORMAT_BGR) : NULL;
 		ICCProfileTransform::DoTransform(transform, pPixelData, pPixelData, width, height, stride);
 		ICCProfileTransform::DeleteTransform(transform);
 

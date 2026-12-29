@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 import pillow_heif
-from PIL import Image
+from PIL import Image, ImageCms
 
 OUT_DIR = Path(__file__).resolve().parent
 WIDTH = 160
@@ -55,14 +55,18 @@ def magick(*args):
     subprocess.run(["magick", *map(str, args)], check=True)
 
 
-# 線形の RGGB ベイヤー配列を持つ、非圧縮の DNG
-def write_dng(path):
-    image = quadrants()
+# 線形の RGGB ベイヤー配列を持つ、非圧縮の DNG。
+# icc を渡すと、区画ごとの明るさを 1 値で持つモノクロの DNG にし、ICC プロファイルを埋め込む
+def write_dng(path, icc=None):
+    image = quadrants(mode="RGB" if icc is None else "L")
     raw = bytearray()
     for y in range(HEIGHT):
         for x in range(WIDTH):
-            r, g, b = image.getpixel((x, y))
-            value = (r if x % 2 == 0 else g) if y % 2 == 0 else (g if x % 2 == 0 else b)
+            if icc is None:
+                r, g, b = image.getpixel((x, y))
+                value = (r if x % 2 == 0 else g) if y % 2 == 0 else (g if x % 2 == 0 else b)
+            else:
+                value = image.getpixel((x, y))
             raw += struct.pack("<H", round((value / 255) ** 2.2 * 65535))
 
     def rationals(values):
@@ -92,6 +96,12 @@ def write_dng(path):
         (50728, 5, 3, rationals([1.0, 1.0, 1.0])),
         (50778, 3, 1, struct.pack("<H", 21)),
     ]
+    if icc is not None:
+        # ベイヤー配列、色行列、ホワイトバランスのタグを持たない LinearRaw にする
+        entries = [e for e in entries if e[0] not in (33421, 33422, 50721, 50728)]
+        entries = [(262, 3, 1, struct.pack("<H", 34892)) if e[0] == 262 else e for e in entries]
+        entries.append((34675, 7, len(icc), icc))
+        entries.sort(key=lambda e: e[0])
     extra_offset = 8 + 2 + 12 * len(entries) + 4
     extra = b""
     extra_positions = {}
@@ -150,6 +160,7 @@ quadrants().save(OUT_DIR / "still.heic", quality=95)
 (OUT_DIR / "plain.svg").write_text(SVG, encoding="utf-8", newline="\n")
 (OUT_DIR / "plain.svgz").write_bytes(gzip.compress(SVG.encode("utf-8"), mtime=0))
 write_dng(OUT_DIR / "bayer.dng")
+write_dng(OUT_DIR / "mono-icc.dng", ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
 
 with tempfile.TemporaryDirectory() as temp:
     paths = []
