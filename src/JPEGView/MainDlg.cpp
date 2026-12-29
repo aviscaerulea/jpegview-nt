@@ -1645,6 +1645,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 		case IDM_CHANGESIZE:
 			if (m_pCurrentImage != NULL) {
 				StopMovieMode();
+				StopAnimation();
 				MouseOn();
 				CResizeDlg dlgResize(m_pCurrentImage->OrigSize());
 				HoldDiskChanges();

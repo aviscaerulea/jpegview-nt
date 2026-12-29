@@ -29,7 +29,8 @@ CORRUPTIBLE = sorted(path.name for path in FIXTURE_DIR.iterdir() if path.suffix 
 
 
 def matches(actual, expected, tolerance):
-    return all(abs(a - e) <= tolerance for a, e in zip(sum(actual, ()), sum(expected, ())))
+    actual, expected = sum(actual, ()), sum(expected, ())
+    return len(actual) == len(expected) and all(abs(a - e) <= tolerance for a, e in zip(actual, expected))
 
 
 def wait_colors(app, expected, tolerance=20):
@@ -52,12 +53,23 @@ def wait_all_frames(app):
         wait_colors(app, COLORS[shift:] + COLORS[:shift])
 
 
+def assert_frozen(app, title=""):
+    time.sleep(0.3)  # 止める前のフレームの描画が終わるのを待つ
+    first = app.colors(QUADRANT_CENTERS, title)
+    deadline = time.monotonic() + 1
+    while time.monotonic() < deadline:
+        colors = app.colors(QUADRANT_CENTERS, title)
+        assert matches(colors, first, 5), f"表示が {first} から {colors} に変わった"
+        time.sleep(0.05)
+
+
 @pytest.mark.parametrize("name", ANIMATIONS)
 def test_アニメーションを自動で再生し_Escape_の_1_回目で止めて_2_回目で終了する(launch, folder, name):
     app = launch(folder(name))
     app.wait_title(name)
     wait_all_frames(app)
     app.press(VK_ESCAPE)
+    assert_frozen(app)
     assert app.quit() == 0
 
 
@@ -253,6 +265,19 @@ def test_スライドショー中にサイズ変更のダイアログを開く�
         time.sleep(0.05)
     app.command("Resize Image", 2)  # IDCANCEL
     app.wait_closed("Resize Image")
+    assert app.quit() == 0
+
+
+def test_アニメーションの再生中にサイズ変更のダイアログを開くと_再生が止まり_閉じた後も再開しない(launch, folder):
+    app = launch(folder("animated.png"))
+    app.wait_title("animated.png")
+    wait_all_frames(app)
+    app.press(ord("E"))
+    app.wait_window("Resize Image")
+    assert_frozen(app, "JPEGView-nt")
+    app.command("Resize Image", 1)  # IDOK
+    app.wait_closed("Resize Image")
+    assert_frozen(app)
     assert app.quit() == 0
 
 
