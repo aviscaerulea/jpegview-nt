@@ -1030,7 +1030,9 @@ LRESULT CMainDlg::OnGetDlgCode(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam
 
 LRESULT CMainDlg::OnImageLoadCompleted(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM lParam, BOOL& /*bHandled*/) {
 	// route to JPEG provider
-	m_pJPEGProvider->OnImageLoadCompleted((int)lParam);
+	if (m_pJPEGProvider != NULL) {
+		m_pJPEGProvider->OnImageLoadCompleted((int)lParam);
+	}
 	return 0;
 }
 
@@ -2189,6 +2191,9 @@ void CMainDlg::WatchStartupFolder() {
 }
 
 void CMainDlg::OpenFile(LPCTSTR sFileName, bool bAfterStartup) {
+	if (m_pJPEGProvider == NULL) {
+		return;
+	}
 	StopMovieMode();
 	StopAnimation();
 	// recreate file list based on image opened
@@ -2478,6 +2483,9 @@ void CMainDlg::GotoImage(EImagePosition ePos) {
 }
 
 void CMainDlg::GotoImage(EImagePosition ePos, int nFlags) {
+	if (m_pJPEGProvider == NULL) {
+		return;
+	}
 	// Timer handling for slideshows
 	if (ePos == POS_Next || ePos == POS_NextSlideShow) {
 		if (m_nCurrentTimeout > 0) {
@@ -2562,9 +2570,8 @@ void CMainDlg::GotoImage(EImagePosition ePos, int nFlags) {
 				// Use the system's default beep sound
 				MessageBeep(0xFFFFFFFF);  // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-messagebeep
 			}
-
-			return; // not placed on a new image, don't do anything
 		}
+		return; // not placed on a new image, don't do anything
 	}
 
 	if (ePos != POS_Current && ePos != POS_NextAnimation && ePos != POS_Clipboard && ePos != POS_AwayFromCurrent) {
@@ -3551,6 +3558,7 @@ void CMainDlg::CleanupAndTerminate() {
 	StopAnimation();
 	delete m_pJPEGProvider; // delete this early to properly shut down the loading threads
 	m_pJPEGProvider = NULL;
+	m_pCurrentImage = NULL;
 	EndDialog(0);
 }
 	

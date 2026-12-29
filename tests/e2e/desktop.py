@@ -264,8 +264,12 @@ class App:
     def quit(self):
         """Escape で終了し、終了コードを返す"""
         self.press(VK_ESCAPE)
+        return self.wait_exit()
+
+    def wait_exit(self):
+        """終了を待ち、終了コードを返す"""
         result = kernel32.WaitForSingleObject(self.process, WAIT_SECONDS * 1000)
-        assert result != WAIT_TIMEOUT, f"Escape を押して {WAIT_SECONDS} 秒待っても JPEGView が終了しない"
+        assert result != WAIT_TIMEOUT, f"{WAIT_SECONDS} 秒待っても JPEGView が終了しない"
         return self.exit_code()
 
     def kill(self):

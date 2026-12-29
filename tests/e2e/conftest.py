@@ -67,8 +67,9 @@ def write_settings(app_dir, settings):
 def launch(desktop, exe):
     apps = []
 
-    def start(path, **settings):
-        arguments = ["/ini", write_settings(exe.parent, settings)] if settings else []
+    def start(path, *arguments, **settings):
+        if settings:
+            arguments = [*arguments, "/ini", write_settings(exe.parent, settings)]
         apps.append(App(desktop, exe, path, *arguments))
         return apps[-1]
 

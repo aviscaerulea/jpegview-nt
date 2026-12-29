@@ -86,6 +86,13 @@ def test_左右のキーで前後の画像へ移動し_末尾の次は先頭に�
     assert app.quit() == 0
 
 
+def test_自動終了を指定したスライドショーは_最後の画像の後に正常終了する(launch, folder):
+    app = launch(folder("rgb.png"), "/autoexit", WrapAroundFolder="false")
+    wait_colors(app, COLORS)
+    app.press(ord("1"))  # 1 秒間隔のスライドショー
+    assert app.wait_exit() == 0
+
+
 def test_下キーで時計回りに_90_度回転する(launch, folder):
     app = launch(folder("rgb.png"))
     wait_colors(app, COLORS)
