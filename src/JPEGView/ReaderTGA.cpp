@@ -58,6 +58,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	byte imageType = 0;					// The image type (RLE, RGB, Alpha...)
 	byte bits = 0;						// The bits per pixel for the image (16, 24, 32)
 	byte attributes = 0;                // Image attributes
+	byte colormapType = 0;			// 1 if a color map is present
 	FILE *pFile = NULL;					// The file pointer
 	int channels = 0;					// The channels of the image (3 = RGA : 4 = RGBA)
 	int stride = 0;						// The stride (channels * width)
@@ -72,8 +73,8 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	// Read in the length in bytes from the header to the pixel data
 	fread(&length, sizeof(byte), 1, pFile);
 	
-	// Jump over one byte
-	fseek(pFile,1,SEEK_CUR); 
+	// Read if the file has a color map
+	fread(&colormapType, sizeof(byte), 1, pFile);
 
 	// Read in the imageType (RLE, RGB, etc...)
 	fread(&imageType, sizeof(byte), 1, pFile);
@@ -135,6 +136,14 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 
 	// Now we move the file pointer to the pixel data
 	if (fseek(pFile, length, SEEK_CUR) != 0)
+	{
+		delete[] pImageData;
+		fclose(pFile);
+		return NULL;
+	}
+
+	// Skip the color map if the pixels do not use it
+	if (!isIndexed && colormapType == 1 && fseek(pFile, colormapLen * ((colormapBits + 7) / 8), SEEK_CUR) != 0)
 	{
 		delete[] pImageData;
 		fclose(pFile);

@@ -303,3 +303,40 @@ TEST_CASE("色のマスクを持つ 32 ビットの BMP で、赤い画素を赤
 		CHECK((int)bgr[2] == 255);
 	}
 }
+
+// 2x2 の 24 ビットの TGA。mapType はカラーマップの種別、mapLength はカラーマップの長さの欄
+static Bytes Tga(unsigned char type, unsigned char mapType, unsigned char mapLength) {
+	Bytes data = { 0, mapType, type, 0, 0, mapLength, 0, (unsigned char)(mapLength == 0 ? 0 : 24), 0, 0, 0, 0, 2, 0, 2, 0, 24, 0x20 };
+	if (mapType == 1) {
+		data.insert(data.end(), (size_t)mapLength * 3, 0xff);
+	}
+	if (type == 10) {
+		data.push_back(3);	// 4 画素をそのまま並べるパケット
+	}
+	data.insert(data.end(), { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120 });
+	return data;
+}
+
+TEST_CASE("カラーマップを使わないフルカラーの TGA は、カラーマップの有無で画素が変わらない") {
+	struct { LPCTSTR Name; unsigned char Type, MapType, MapLength; } cases[] = {
+		{ _T("map.tga"), 2, 1, 2 },
+		{ _T("map-rle.tga"), 10, 1, 2 },
+		{ _T("length-only.tga"), 2, 0, 2 },
+	};
+	TempDir temp;
+	Loader loader;
+	for (const auto& c : cases) {
+		CAPTURE(ToUtf8(c.Name));
+		LoadResult expected = loader.Load(temp.Write(_T("plain.tga"), Tga(c.Type, 0, 0)));
+		loader.Release(temp.Path(_T("plain.tga")));
+		LoadResult actual = loader.Load(temp.Write(c.Name, Tga(c.Type, c.MapType, c.MapLength)));
+		REQUIRE(expected.Image);
+		REQUIRE(actual.Image);
+		const unsigned char* want = (const unsigned char*)expected.Image->OriginalPixels();
+		const unsigned char* got = (const unsigned char*)actual.Image->OriginalPixels();
+		const int stride = Helpers::DoPadding(2 * 3, 4);
+		for (int row = 0; row < 2; row++) {
+			CHECK(memcmp(got + row * stride, want + row * stride, 2 * 3) == 0);
+		}
+	}
+}
