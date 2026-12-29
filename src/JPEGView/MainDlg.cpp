@@ -1458,9 +1458,14 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 							break;
 						}
 						if (m_nFileListGeneration != nFileListGeneration || !m_pFileList->IsInChain(fileListOfDeletedImage)) {
+							const bool bCurrentDeleted = bDeleted && m_pFileList->Current() != NULL &&
+								currentFileName.CompareNoCase(m_pFileList->Current()) == 0;
 							if (bDeleted) {
 								m_pFileList->Reload(NULL, false);
 								Invalidate();
+							}
+							if (m_pCurrentImage == NULL || bCurrentDeleted) {
+								GotoImage(POS_Current);
 							}
 						} else if (bDeleted) {
 							fileListOfDeletedImage->Reload(NULL, false);
