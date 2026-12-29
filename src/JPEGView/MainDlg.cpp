@@ -2399,11 +2399,12 @@ void CMainDlg::ExecuteUserCommand(CUserCommand* pUserCommand) {
 			GotoImage(POS_AwayFromCurrent, pUserCommand->NeedsReloadAll() ? NO_REQUEST : 0);
 		}
 		if (pUserCommand->Execute(this->m_hWnd, sCurrentFileName)) {
-			if (pUserCommand->NeedsReloadAll() || pUserCommand->NeedsReloadFileList()) {
-				m_pFileList->Reload(NULL, false);
+			const bool bNoCurrentFile = m_pFileList->Current() == NULL;
+			if (pUserCommand->NeedsReloadAll() || pUserCommand->NeedsReloadFileList() || bNoCurrentFile) {
+				m_pFileList->Reload(bNoCurrentFile ? (LPCTSTR)sCurrentFileName : NULL, false);
 				if (oldFileList != m_pFileList) {
 					// If GotoImage(POS_AwayFromCurrent) changed the file list, the old file list also needs to be reloaded
-					oldFileList->Reload(NULL, false);
+					oldFileList->Reload(oldFileList->Current() == NULL ? (LPCTSTR)sCurrentFileName : NULL, false);
 				}
 				m_pFileList->DeleteHistory(true);
 			}
@@ -2413,8 +2414,8 @@ void CMainDlg::ExecuteUserCommand(CUserCommand* pUserCommand) {
 				m_pCurrentImage = NULL;
 				bReloadCurrent = true;
 			} else {
-				if (pUserCommand->NeedsReloadFileList()) {
-					bReloadCurrent = m_pFileList->Current() == NULL; // needs "reload" in this case
+				if (pUserCommand->NeedsReloadFileList() || bNoCurrentFile) {
+					bReloadCurrent = bNoCurrentFile || m_pFileList->Current() == NULL; // needs "reload" in this case
 					Invalidate();
 				}
 				if (pUserCommand->NeedsReloadCurrent() && !pUserCommand->MoveToNextAfterCommand()) {

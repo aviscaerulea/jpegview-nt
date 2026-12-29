@@ -297,6 +297,9 @@ def test_起動できないコマンドの後も_次の画像を表示する(lau
 @pytest.mark.parametrize("command, flags", [
     ("jpegview-missing.exe", "MoveToNext ReloadAll"),
     ("jpegview-missing.exe", "MoveToNext ReloadFileList"),
+    ("cmd /c exit", "WaitForTerminate NoWindow MoveToNext ReloadFileList"),
+    ("cmd /c exit", "WaitForTerminate NoWindow MoveToNext ReloadAll"),
+    ("cmd /c exit", "WaitForTerminate NoWindow MoveToNext"),
 ])
 def test_画像が_1_枚だけでも_ファイルを消さないコマンドの後に表示が残る(launch, folder, command, flags):
     path = folder("rgb.png", "1.png")
@@ -309,4 +312,17 @@ def test_画像が_1_枚だけでも_ファイルを消さないコマンドの�
     time.sleep(0.5)
     colors = app.colors(QUADRANT_CENTERS)
     assert matches(colors, COLORS, 20), f"画像が表示されていない：{colors}"
+    assert app.quit() == 0
+
+
+def test_画像が_1_枚だけのときに_コマンドがファイルを消すと表示も消える(launch, folder):
+    path = folder("rgb.png", "1.png")
+    flags = "WaitForTerminate NoWindow MoveToNext ReloadFileList"
+    app = launch(path, UserCmd0=f"\"KeyCode: Q Cmd: 'cmd /c del %filename%' HelpText: 'Q\\tDelete' Flags: '{flags}'\"")
+    app.wait_title(path.name)
+    wait_colors(app, COLORS)
+    app.press(ord("Q"))
+    app.wait_until(lambda: "コマンドがファイルを消す", lambda: not path.exists())
+    time.sleep(1)  # コマンドの後の処理を待つ
+    app.wait_closed(path.name)
     assert app.quit() == 0
