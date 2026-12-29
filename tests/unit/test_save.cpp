@@ -1,5 +1,6 @@
 #include "support.h"
 #include "SaveImage.h"
+#include <thread>
 
 static const CImageProcessingParams NO_PROCESSING(0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 
@@ -110,4 +111,47 @@ TEST_CASE("同じ名前へ 2 回保存しても、上書きできる") {
 			CheckQuadrants(*saved.Image);
 		}
 	}
+}
+
+TEST_CASE("同じフォルダーへ同時に保存しても、画像が入れ替わらない") {
+	TempDir temp;
+	Loader loader;
+	LoadResult smallSource = loader.Load(FixturePath(_T("rgb.png")));
+	LoadResult largeSource = loader.Load(FixturePath(_T("alpha-large.png")));
+	REQUIRE(smallSource.Image);
+	REQUIRE(largeSource.Image);
+	CString smallPath = temp.Path(_T("small.webp"));
+	CString largePath = temp.Path(_T("large.png"));
+	for (int i = 0; i < 20; i++) {
+		CAPTURE(i);
+		bool smallSaved = false, largeSaved = false;
+		std::thread first([&] {
+			smallSaved = CSaveImage::SaveImage(smallPath, smallSource.Image.get(), NO_PROCESSING, PFLAG_None, true, false, false);
+		});
+		std::thread second([&] {
+			largeSaved = CSaveImage::SaveImage(largePath, largeSource.Image.get(), NO_PROCESSING, PFLAG_None, true, false, false);
+		});
+		first.join();
+		second.join();
+		CHECK(smallSaved);
+		CHECK(largeSaved);
+		{
+			LoadResult savedSmall = loader.Load(smallPath);
+			LoadResult savedLarge = loader.Load(largePath);
+			CHECK_UNARY(savedSmall.Image != nullptr);
+			CHECK_UNARY(savedLarge.Image != nullptr);
+			if (savedSmall.Image) {
+				CHECK(savedSmall.Image->OrigWidth() == 160);
+			}
+			if (savedLarge.Image) {
+				CHECK(savedLarge.Image->OrigWidth() == 800);
+			}
+		}
+		loader.Release(smallPath);
+		loader.Release(largePath);
+		::DeleteFile(smallPath);
+		::DeleteFile(largePath);
+	}
+	CFindFile find;
+	CHECK_FALSE(find.FindFile(temp.Path(_T("jpv*.tmp"))));
 }

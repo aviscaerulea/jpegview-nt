@@ -322,16 +322,23 @@ static bool SaveGDIPlus(LPCTSTR sFileName, EImageFormat eFileFormat, void* pData
 // CSaveImage
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-// Gets the name of a not yet existing file in the folder of the given file
+// Creates an empty file with an unused name in the folder of the given file to reserve the name.
+// Returns an empty string if the file cannot be created.
 static CString GetTempFileNameInSameFolder(LPCTSTR sFileName) {
 	CString sFolder(sFileName);
 	sFolder = sFolder.Left(max(sFolder.ReverseFind(_T('\\')), sFolder.ReverseFind(_T('/'))) + 1);
-	CString sTempName;
-	int nIndex = 0;
-	do {
-		sTempName.Format(_T("%sjpv%d.tmp"), (LPCTSTR)sFolder, nIndex++);
-	} while (::GetFileAttributes(sTempName) != INVALID_FILE_ATTRIBUTES);
-	return sTempName;
+	for (int nIndex = 0; ; nIndex++) {
+		CString sTempName;
+		sTempName.Format(_T("%sjpv%d.tmp"), (LPCTSTR)sFolder, nIndex);
+		HANDLE hFile = ::CreateFile(sTempName, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (hFile != INVALID_HANDLE_VALUE) {
+			::CloseHandle(hFile);
+			return sTempName;
+		}
+		if (::GetLastError() != ERROR_FILE_EXISTS && ::GetFileAttributes(sTempName) == INVALID_FILE_ATTRIBUTES) {
+			return CString();
+		}
+	}
 }
 
 // Moves the temporary file to its final name, replacing an existing file
@@ -369,6 +376,11 @@ bool CSaveImage::SaveImage(LPCTSTR sFileName, CJPEGImage * pImage, const CImageP
 
 	EImageFormat eFileFormat = Helpers::GetImageFormat(sFileName);
 	CString sTempName = GetTempFileNameInSameFolder(sFileName);
+	if (sTempName.IsEmpty()) {
+		delete[] pDIB24bpp;
+		pImage->EnableDimming(true);
+		return false;
+	}
 	bool bSuccess = false;
 	__int64 nPixelHash = 0;
 	if (eFileFormat == IF_JPEG || eFileFormat == IF_JPEG_Embedded) {
