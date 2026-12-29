@@ -157,3 +157,27 @@ TEST_CASE("同じフォルダーへ同時に保存しても、画像が入れ替
 	CFindFile find;
 	CHECK_FALSE(find.FindFile(temp.Path(_T("jpv*.tmp"))));
 }
+
+TEST_CASE("削除待ちの一時ファイルがあっても、保存できる") {
+	TempDir temp;
+	Loader loader;
+	LoadResult original = loader.Load(FixturePath(_T("rgb.png")));
+	REQUIRE(original.Image);
+	const CString pending = temp.Path(_T("jpv0.tmp"));
+	const DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+	// 削除を予約したハンドルを先に閉じ、もう 1 つのハンドルで名前を削除待ちのまま残す
+	HANDLE deleting = ::CreateFile(pending, GENERIC_WRITE, share, NULL, CREATE_NEW, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+	HANDLE holding = ::CreateFile(pending, GENERIC_READ, share, NULL, OPEN_EXISTING, 0, NULL);
+	::CloseHandle(deleting);
+	HANDLE blocked = ::CreateFile(pending, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+	const DWORD error = ::GetLastError();
+	const CString path = temp.Path(_T("saved.png"));
+	const bool created = CSaveImage::SaveImage(path, original.Image.get(), NO_PROCESSING, PFLAG_None, true, false, false);
+	const bool replaced = CSaveImage::SaveImage(path, original.Image.get(), NO_PROCESSING, PFLAG_None, true, false, false);
+	::CloseHandle(holding);
+	CHECK_UNARY(holding != INVALID_HANDLE_VALUE);
+	CHECK_UNARY(blocked == INVALID_HANDLE_VALUE);
+	CHECK(error == ERROR_ACCESS_DENIED);
+	CHECK(created);
+	CHECK(replaced);
+}

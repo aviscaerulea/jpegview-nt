@@ -324,9 +324,11 @@ static bool SaveGDIPlus(LPCTSTR sFileName, EImageFormat eFileFormat, void* pData
 
 // Creates an empty file with an unused name in the folder of the given file to reserve the name.
 // Returns an empty string if the file cannot be created.
+// Up to 10 names that deny any access, e.g. because the file is about to be deleted, are skipped.
 static CString GetTempFileNameInSameFolder(LPCTSTR sFileName) {
 	CString sFolder(sFileName);
 	sFolder = sFolder.Left(max(sFolder.ReverseFind(_T('\\')), sFolder.ReverseFind(_T('/'))) + 1);
+	int nAccessDenied = 0;
 	for (int nIndex = 0; ; nIndex++) {
 		CString sTempName;
 		sTempName.Format(_T("%sjpv%d.tmp"), (LPCTSTR)sFolder, nIndex);
@@ -335,7 +337,8 @@ static CString GetTempFileNameInSameFolder(LPCTSTR sFileName) {
 			::CloseHandle(hFile);
 			return sTempName;
 		}
-		if (::GetLastError() != ERROR_FILE_EXISTS && ::GetFileAttributes(sTempName) == INVALID_FILE_ATTRIBUTES) {
+		if (::GetLastError() != ERROR_FILE_EXISTS && ::GetFileAttributes(sTempName) == INVALID_FILE_ATTRIBUTES &&
+			(::GetLastError() != ERROR_ACCESS_DENIED || ++nAccessDenied > 10)) {
 			return CString();
 		}
 	}
