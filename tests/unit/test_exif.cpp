@@ -147,3 +147,14 @@ TEST_CASE("不正な撮影日時は、空の文字列にする") {
 	CString text = Helpers::SystemTimeToString(invalid);
 	CHECK(ToUtf8(text.Trim()) == "");
 }
+
+TEST_CASE("終端のない JPEG コメントの外側を読まない") {
+	// 英字が 8 割を超え、UTF-8 として不正な本文
+	const std::string body = "Sample camera comment \xE9 text";
+	Bytes jpeg = { 0xff, 0xd8, 0xff, 0xfe, 0, (unsigned char)(body.size() + 2) };
+	jpeg.insert(jpeg.end(), body.begin(), body.end());
+	size_t size = jpeg.size();
+	const char outside[] = "Intel(R) JPEG Library";
+	jpeg.insert(jpeg.end(), outside, outside + sizeof(outside));
+	CHECK_FALSE(Helpers::GetJPEGComment(jpeg.data(), (int)size).IsEmpty());
+}

@@ -525,7 +525,7 @@ CString GetJPEGComment(void* pJPEGStream, int nStreamLength) {
 		}
 	}
 	// The Intel lib puts this useless comment into each JPEG it writes - filter this out as nobody is interested in that...
-	if (nCommentLen > 20 && strstr((char*)pComment, "Intel(R) JPEG Library") != NULL) {
+	if (nCommentLen > 20 && CStringA((LPCSTR)pComment, nCommentLen).Find("Intel(R) JPEG Library") != -1) {
 		return CString("");
 	}
 
