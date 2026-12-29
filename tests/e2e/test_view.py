@@ -7,6 +7,7 @@
 # 引数: なし（pytest から実行する）
 # ==================================================
 
+import shutil
 import time
 
 import pytest
@@ -196,4 +197,17 @@ def test_書き換えたアニメーションを再読み込みすると_新し�
         colors = app.colors(QUADRANT_CENTERS)
         assert matches(colors, COLORS, 20), f"古いアニメーションの再生が続いている：{colors}"
         time.sleep(0.05)
+    assert app.quit() == 0
+
+
+def test_先読みで次のフォルダーを調べても_表示中の画像の書き換えを反映する(launch, folder):
+    path = folder("rgb.png", "1.png")
+    (folder.path / "sub").mkdir()
+    folder("rgb.png", "sub/2.png")
+    app = launch(path, FolderNavigation="LoopSubFolders", ReloadWhenDisplayedImageChanged="true")
+    app.wait_title(path.name)
+    wait_colors(app, COLORS)
+    time.sleep(1)  # 先読みが次のフォルダーを調べ終えるのを待つ
+    shutil.copyfile(FIXTURE_DIR / "alpha.png", path)
+    wait_colors(app, [tuple(c * 128 // 255 for c in color) for color in COLORS], tolerance=10)
     assert app.quit() == 0

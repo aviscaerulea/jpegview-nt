@@ -1,5 +1,4 @@
 #include "support.h"
-#include "DirectoryWatcher.h"
 #include "FileList.h"
 #include "KeyMap.h"
 
@@ -17,8 +16,7 @@ TEST_CASE("フォルダーの画像だけを、数字を数値とみなした名
 	for (LPCTSTR name : { _T("img10.jpg"), _T("img2.png"), _T("img1.webp"), _T("note.txt"), _T("日本語.jxl") }) {
 		temp.Write(name, data);
 	}
-	CDirectoryWatcher watcher(NULL);
-	CFileList list(temp.Path(_T("img2.png")), watcher, Helpers::FS_FileName, true, true);
+	CFileList list(temp.Path(_T("img2.png")), Helpers::FS_FileName, true, true);
 	CHECK(Titles(list) == std::vector<std::string>{ "img1.webp", "img2.png", "img10.jpg", "日本語.jxl" });
 	CHECK(ToUtf8(list.CurrentFileTitle()) == "img2.png");
 
@@ -52,19 +50,17 @@ TEST_CASE("画像のパスを並べたリストを、行の形や長さによら
 		{ _T("short.txt"), shortList, { "a.png" } },
 		{ _T("xml.txt"), "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n" + paths, { "a.png", "b.png" } },
 	};
-	CDirectoryWatcher watcher(NULL);
 	for (const auto& c : cases) {
 		CAPTURE(ToUtf8(c.Name));
 		CString path = temp.Write(c.Name, Bytes(c.Content.begin(), c.Content.end()));
-		CFileList list(path, watcher, Helpers::FS_FileName, true, true);
+		CFileList list(path, Helpers::FS_FileName, true, true);
 		CHECK(Titles(list) == c.Titles);
 	}
 }
 
 TEST_CASE("MAX_PATH 以上の長いパスの削除は、失敗を返す") {
 	TempDir temp;
-	CDirectoryWatcher watcher(NULL);
-	CFileList list(temp.Write(_T("a.png"), Bytes(1, 0)), watcher, Helpers::FS_FileName, true, true);
+	CFileList list(temp.Write(_T("a.png"), Bytes(1, 0)), Helpers::FS_FileName, true, true);
 	CString path = temp.Path(CString(_T('a'), 300) + _T(".png"));
 	CHECK_FALSE(list.DeleteFile(path));
 }

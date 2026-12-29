@@ -81,11 +81,14 @@ void CDirectoryWatcher::SetCurrentDirectory(LPCTSTR directoryName)
 
 	::EnterCriticalSection(&m_lock);
 
+	bool bChanged = m_sCurrentDirectory.CompareNoCase(fullName) != 0;
 	m_sCurrentDirectory = fullName;
 
 	::LeaveCriticalSection(&m_lock);
 
-	::SetEvent(m_newDirectoryEvent);
+	if (bChanged) {
+		::SetEvent(m_newDirectoryEvent);
+	}
 }
 
 

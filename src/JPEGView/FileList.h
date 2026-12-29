@@ -2,8 +2,6 @@
 
 #include "Helpers.h"
 
-class CDirectoryWatcher;
-
 // Entry in the file list, allowing sorting by different sort criteria
 class CFileDesc 
 {
@@ -59,7 +57,7 @@ public:
 	// (must end with backslash in this case) or a text file containing file names to display.
 	// Supported text file encodings are ANSI, Unicode or UTF-8.
 	// nLevel is increased when recursively create lists for sub-folders
-	CFileList(const CString & sInitialFile, CDirectoryWatcher & directoryWatcher, 
+	CFileList(const CString & sInitialFile, 
 		Helpers::ESorting eInitialSorting, bool isSortedAscending, bool bWrapAroundFolder, int nLevel = 0, bool forceSorting = false);
 	~CFileList();
 
@@ -165,8 +163,6 @@ private:
 	CString m_sMarkedFile;
 	CString m_sMarkedFileCurrent;
 	int m_nMarkedIndexShow;
-
-	CDirectoryWatcher & m_directoryWatcher;
 
 	void MoveIterToLast();
 	void NextInFolder();
