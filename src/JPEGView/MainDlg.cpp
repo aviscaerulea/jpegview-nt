@@ -2410,6 +2410,12 @@ void CMainDlg::ExecuteUserCommand(CUserCommand* pUserCommand) {
 			if (bReloadCurrent) {
 				ReloadImage(false);
 			}
+		} else if (pUserCommand->MoveToNextAfterCommand() && pUserCommand->NeedsReloadAll()) {
+			if (m_pFileList->Current() == NULL) {
+				GotoImage(POS_First);
+			} else {
+				ReloadImage(false);
+			}
 		}
 	}
 }

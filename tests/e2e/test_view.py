@@ -267,3 +267,35 @@ def test_ダイアログを開いている間は表示中の画像の書き換�
     app.wait_closed("Batch rename/copy of files")
     wait_colors(app, [tuple(c * 128 // 255 for c in color) for color in COLORS], tolerance=10)
     assert app.quit() == 0
+
+
+# 存在しない exe を起動する Q キー。次の画像へ移ってから、すべてを再読み込みするコマンド
+MISSING_COMMAND = {
+    "UserCmd0": "\"KeyCode: Q Cmd: 'jpegview-missing.exe' HelpText: 'Q\\tMissing' Flags: 'MoveToNext ReloadAll'\""
+}
+
+
+def test_起動できないコマンドの後も_次の画像を表示する(launch, folder):
+    folder("rgb.png", "2.png")
+    path = folder("rgb.png", "1.png")
+    app = launch(path, **MISSING_COMMAND)
+    app.wait_title(path.name)
+    wait_colors(app, COLORS)
+    app.press(ord("Q"))
+    app.wait_title("2.png")
+    wait_colors(app, COLORS)
+    assert app.quit() == 0
+
+
+def test_画像が_1_枚だけでも_起動できないコマンドの後に表示が残る(launch, folder):
+    path = folder("rgb.png", "1.png")
+    app = launch(path, **MISSING_COMMAND)
+    app.wait_title(path.name)
+    wait_colors(app, COLORS)
+    app.press(ord("Q"))
+    time.sleep(1)  # コマンドの処理を待つ
+    app.press(0x71)  # F2。ファイル情報の表示を切り替えて、画面を描き直させる
+    time.sleep(0.5)
+    colors = app.colors(QUADRANT_CENTERS)
+    assert matches(colors, COLORS, 20), f"画像が表示されていない：{colors}"
+    assert app.quit() == 0
