@@ -199,3 +199,30 @@ TEST_CASE("表示時間の要素数がページ数より少ない TIFF は、範
 	REQUIRE(last.Image);
 	CHECK(last.Image->FrameTimeMs() == 100);
 }
+
+// グレースケールの画像の各画素の B、G、R が、左上から順に values と一致するかの検査
+static void CheckGray(CJPEGImage& image, int width, int height, const Bytes& values) {
+	REQUIRE(image.OrigWidth() == width);
+	REQUIRE(image.OrigHeight() == height);
+	int channels = image.OriginalChannels();
+	int stride = Helpers::DoPadding(width * channels, 4);
+	const unsigned char* pixels = (const unsigned char*)image.OriginalPixels();
+	REQUIRE(pixels != NULL);
+	for (int i = 0; i < width * height; i++) {
+		CAPTURE(i);
+		const unsigned char* bgr = pixels + (size_t)(i / width) * stride + (i % width) * channels;
+		for (int c = 0; c < 3; c++) {
+			CHECK((int)bgr[c] == (int)values[i]);
+		}
+	}
+}
+
+TEST_CASE("PSD の RLE の無操作バイトは、画素を進めない") {
+	TempDir temp;
+	Loader loader;
+	// 行バイト数 3、行データは無操作の 1 バイトと 0x50 の 4 回の繰り返し
+	Bytes psd = GrayPsd(1, 1, 1, 4, 1, { 0, 3, 0x80, 0xfd, 0x50 });
+	LoadResult result = loader.Load(temp.Write(_T("noop.psd"), psd));
+	REQUIRE(result.Image);
+	CheckGray(*result.Image, 4, 1, Bytes(4, 0x50));
+}

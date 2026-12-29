@@ -343,6 +343,9 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory)
 						ThrowIf(p >= (unsigned char*)pBuffer + nImageDataSize);
 						c = *p;
 						p += 1;
+						if (c == 128) {
+							continue;
+						}
 
 						if (c > 128) {
 							c = ~c + 2;
