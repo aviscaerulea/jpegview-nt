@@ -77,7 +77,11 @@ void CDirectoryWatcher::SetCurrentFile(LPCTSTR fileName)
 void CDirectoryWatcher::SetCurrentDirectory(LPCTSTR directoryName)
 {
 	TCHAR fullName[MAX_PATH]{ 0 };
-	GetFullPathName(directoryName, MAX_PATH, (LPTSTR)fullName, NULL);
+	CString sDirectory(directoryName);
+	if (sDirectory.Right(1) == _T(":")) {
+		sDirectory += _T('\\');
+	}
+	GetFullPathName(sDirectory, MAX_PATH, (LPTSTR)fullName, NULL);
 
 	::EnterCriticalSection(&m_lock);
 
