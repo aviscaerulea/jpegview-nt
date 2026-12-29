@@ -38,3 +38,9 @@
 [submodule "extras/third_party/LibRaw"]
 	path = extras/third_party/LibRaw
 	url = https://github.com/LibRaw/LibRaw/
+[submodule "extras/lunasvg"]
+	path = extras/third_party/lunasvg
+	url = https://github.com/sammycage/lunasvg
+[submodule "extras/plutovg"]
+	path = extras/third_party/plutovg
+	url = https://github.com/sammycage/plutovg
