@@ -126,43 +126,43 @@ void SvgReader::CalculateFitSize(float svgWidth, float svgHeight,
 	outHeight = max(1, outHeight);
 }
 
+// フォールバック用日本語フォントの登録
+static bool RegisterFallbackFonts() {
+	// システムフォントディレクトリの動的取得
+	char fontsDir[MAX_PATH] = {};
+	if (FAILED(::SHGetFolderPathA(NULL, CSIDL_FONTS, NULL, 0, fontsDir))) {
+		// フォールバック: 標準パスを使用
+		strcpy_s(fontsDir, "C:\\Windows\\Fonts");
+	}
+
+	// Yu Gothic → Meiryo → MS Gothic の優先順
+	// Yu Gothic, MS Gothic は Win11 コアフォント（全エディション同梱）
+	// Meiryo は Supplemental だが日本語環境では通常インストール済み
+	static const char* fontFiles[] = {
+		"YuGothR.ttc",
+		"meiryo.ttc",
+		"msgothic.ttc",
+	};
+	for (const char* fontFile : fontFiles) {
+		char fontPath[MAX_PATH];
+		sprintf_s(fontPath, "%s\\%s", fontsDir, fontFile);
+		if (::GetFileAttributesA(fontPath) != INVALID_FILE_ATTRIBUTES) {
+			// generic family 名で登録し、Arial 等へのフォールバックを防ぐ
+			lunasvg_add_font_face_from_file("sans-serif", false, false, fontPath);
+			lunasvg_add_font_face_from_file("serif", false, false, fontPath);
+			lunasvg_add_font_face_from_file("monospace", false, false, fontPath);
+			// font-family 未指定時のフォールバック
+			lunasvg_add_font_face_from_file("", false, false, fontPath);
+			break;
+		}
+	}
+	return true;
+}
+
 void* SvgReader::ReadImage(int& width, int& height, int& bpp,
 	bool& outOfMemory, void* buffer, int sizebytes)
 {
-	// フォールバック用日本語フォントの初期化（初回のみ）
-	static bool fontsInitialized = false;
-	if (!fontsInitialized) {
-		fontsInitialized = true;
-
-		// システムフォントディレクトリの動的取得
-		char fontsDir[MAX_PATH] = {};
-		if (FAILED(::SHGetFolderPathA(NULL, CSIDL_FONTS, NULL, 0, fontsDir))) {
-			// フォールバック: 標準パスを使用
-			strcpy_s(fontsDir, "C:\\Windows\\Fonts");
-		}
-
-		// Yu Gothic → Meiryo → MS Gothic の優先順
-		// Yu Gothic, MS Gothic は Win11 コアフォント（全エディション同梱）
-		// Meiryo は Supplemental だが日本語環境では通常インストール済み
-		static const char* fontFiles[] = {
-			"YuGothR.ttc",
-			"meiryo.ttc",
-			"msgothic.ttc",
-		};
-		for (const char* fontFile : fontFiles) {
-			char fontPath[MAX_PATH];
-			sprintf_s(fontPath, "%s\\%s", fontsDir, fontFile);
-			if (::GetFileAttributesA(fontPath) != INVALID_FILE_ATTRIBUTES) {
-				// generic family 名で登録し、Arial 等へのフォールバックを防ぐ
-				lunasvg_add_font_face_from_file("sans-serif", false, false, fontPath);
-				lunasvg_add_font_face_from_file("serif", false, false, fontPath);
-				lunasvg_add_font_face_from_file("monospace", false, false, fontPath);
-				// font-family 未指定時のフォールバック
-				lunasvg_add_font_face_from_file("", false, false, fontPath);
-				break;
-			}
-		}
-	}
+	static const bool fontsInitialized = RegisterFallbackFonts();
 
 	outOfMemory = false;
 	width = height = 0;
