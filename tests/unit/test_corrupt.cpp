@@ -228,10 +228,18 @@ static std::string Repeat(const std::string& text, int count) {
 }
 
 TEST_CASE("要素を深く入れ子にした SVG は、読まない") {
+	const std::string deep = Repeat("<g>", 100000) + Repeat("</g>", 100000);
+	struct { LPCTSTR Name; Bytes Data; } cases[] = {
+		{ _T("deep.svg"), Svg(deep) },
+		{ _T("comment-open.svg"), Svg("<!-->" + Repeat("</g>", 100000) + "-->" + deep) },
+		{ _T("comment-dash.svg"), Svg("<!--->" + Repeat("</g>", 100000) + "-->" + deep) },
+	};
 	TempDir temp;
 	Loader loader;
-	Bytes svg = Svg(Repeat("<g>", 100000) + Repeat("</g>", 100000));
-	CHECK_FALSE(loader.Load(temp.Write(_T("deep.svg"), svg)).Image);
+	for (const auto& c : cases) {
+		CAPTURE(ToUtf8(c.Name));
+		CHECK_FALSE(loader.Load(temp.Write(c.Name, c.Data)).Image);
+	}
 }
 
 TEST_CASE("入れ子の浅い SVG は、要素の数や要素に見える文字列によらず読める") {

@@ -167,15 +167,19 @@ static bool ExceedsElementDepth(std::string_view svg) {
 	while ((pos = svg.find('<', pos)) != std::string_view::npos) {
 		std::string_view rest = svg.substr(pos);
 		std::string_view terminator;
+		size_t startLength = 0;
 		if (rest.substr(0, 2) == "<?") {
 			terminator = "?>";
+			startLength = 2;
 		} else if (rest.substr(0, 4) == "<!--") {
 			terminator = "-->";
+			startLength = 4;
 		} else if (rest.substr(0, 9) == "<![CDATA[") {
 			terminator = "]]>";
+			startLength = 9;
 		}
 		if (!terminator.empty()) {
-			pos = svg.find(terminator, pos);
+			pos = svg.find(terminator, pos + startLength);
 			if (pos == std::string_view::npos) {
 				return false;
 			}
