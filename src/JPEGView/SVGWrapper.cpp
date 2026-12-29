@@ -197,7 +197,7 @@ static bool ExceedsElementDepth(std::string_view svg) {
 			if (isDeclaration) {
 				if (c == '[') {
 					brackets++;
-				} else if (c == ']') {
+				} else if (c == ']' && brackets > 0) {
 					brackets--;
 				} else if (c == '>' && brackets == 0) {
 					break;

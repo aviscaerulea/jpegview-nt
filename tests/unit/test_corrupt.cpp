@@ -233,6 +233,8 @@ TEST_CASE("要素を深く入れ子にした SVG は、読まない") {
 		{ _T("deep.svg"), Svg(deep) },
 		{ _T("comment-open.svg"), Svg("<!-->" + Repeat("</g>", 100000) + "-->" + deep) },
 		{ _T("comment-dash.svg"), Svg("<!--->" + Repeat("</g>", 100000) + "-->" + deep) },
+		{ _T("doctype-bracket.svg"), Svg(deep, "<!DOCTYPE svg ]>") },
+		{ _T("doctype-brackets.svg"), Svg(deep, "<!DOCTYPE svg []]>") },
 	};
 	TempDir temp;
 	Loader loader;
