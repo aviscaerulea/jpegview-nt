@@ -144,6 +144,8 @@ public:
 
 	// delete the chain of CFileLists forward and backward and only leave the current node alive
 	void DeleteHistory(bool onlyForward = false);
+	// Returns if the given object is this list or belongs to its chain of CFileLists. The object may already be deleted.
+	bool IsInChain(const CFileList* pFileList) const;
 
 private:
 	static Helpers::ENavigationMode sm_eMode;

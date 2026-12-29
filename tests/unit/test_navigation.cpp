@@ -106,3 +106,28 @@ TEST_CASE("別のフォルダーにある同じ名前のファイルを区別す
 	REQUIRE(list.Current() != nullptr);
 	CHECK(ToUtf8(list.Current()) == ToUtf8(firstPath));
 }
+
+TEST_CASE("つながったフォルダーの一覧と、無関係の一覧を区別する") {
+	TempDir temp;
+	const CString a = temp.Write(_T("a.png"), Bytes(1, 0));
+	const CString sub = temp.Path(_T("sub"));
+	REQUIRE(::CreateDirectory(sub, NULL));
+	const CString b = temp.Write(_T("sub\\b.png"), Bytes(1, 0));
+	{
+		CFileList list(a, Helpers::FS_FileName, true, true);
+		CFileList other(a, Helpers::FS_FileName, true, true);
+		list.SetNavigationMode(Helpers::NM_LoopSubDirectories);
+		CFileList* subList = list.Next();
+		CHECK(subList != &list);
+		CHECK(list.IsInChain(&list));
+		CHECK(list.IsInChain(subList));
+		CHECK(subList->IsInChain(&list));
+		CHECK(subList->IsInChain(subList));
+		CHECK_FALSE(list.IsInChain(&other));
+		CHECK_FALSE(subList->IsInChain(&other));
+		CHECK_FALSE(list.IsInChain(nullptr));
+		list.SetNavigationMode(Helpers::NM_LoopDirectory);
+	}
+	::DeleteFile(b);
+	::RemoveDirectory(sub);
+}

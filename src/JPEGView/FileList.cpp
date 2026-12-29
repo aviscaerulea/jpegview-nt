@@ -626,6 +626,16 @@ void CFileList::DeleteHistory(bool onlyForward) {
 	
 }
 
+bool CFileList::IsInChain(const CFileList* pFileList) const {
+	for (const CFileList* pList = this; pList != NULL; pList = pList->m_prev) {
+		if (pList == pFileList) return true;
+	}
+	for (const CFileList* pList = m_next; pList != NULL; pList = pList->m_next) {
+		if (pList == pFileList) return true;
+	}
+	return false;
+}
+
 ///////////////////////////////////////////////////////////////////////////////////
 // Private
 ///////////////////////////////////////////////////////////////////////////////////
