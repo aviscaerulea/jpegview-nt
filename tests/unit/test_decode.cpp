@@ -1,4 +1,6 @@
 #include "support.h"
+#include "EXIFReader.h"
+#include <algorithm>
 
 struct StillCase {
 	LPCTSTR Name;
@@ -339,4 +341,28 @@ TEST_CASE("カラーマップを使わないフルカラーの TGA は、カラ�
 			CHECK(memcmp(got + row * stride, want + row * stride, 2 * 3) == 0);
 		}
 	}
+}
+
+static void CheckCameraModel(Loader& loader, LPCTSTR path) {
+	LoadResult result = loader.Load(path);
+	REQUIRE(result.Image);
+	REQUIRE_UNARY(result.Image->GetEXIFReader() != nullptr);
+	CHECK(ToUtf8(result.Image->GetEXIFReader()->GetCameraModel()) == "Test Camera");
+}
+
+TEST_CASE("HEIC の EXIF は、TIFF の前の識別子の有無によらず読める") {
+	Loader loader;
+	CheckCameraModel(loader, FixturePath(_T("exif.heic")));
+
+	// TIFF ヘッダーまでのオフセット 6 と、その後ろの識別子
+	const Bytes pattern = { 0, 0, 0, 6, 'E', 'x', 'i', 'f', 0, 0 };
+	Bytes data = ReadBytes(FixturePath(_T("exif.heic")));
+	auto found = std::search(data.begin(), data.end(), pattern.begin(), pattern.end());
+	REQUIRE(found != data.end());
+	// 識別子を除いて TIFF を詰め、ファイルの長さは変えない
+	found[3] = 0;
+	data.erase(found + 4, found + 10);
+	data.insert(data.end(), 6, 0);
+	TempDir temp;
+	CheckCameraModel(loader, temp.Write(_T("plain-tiff.heic"), data));
 }

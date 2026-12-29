@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pillow_heif
 from PIL import Image, ImageCms
+from PIL.TiffImagePlugin import IFDRational
 
 OUT_DIR = Path(__file__).resolve().parent
 WIDTH = 160
@@ -156,6 +157,10 @@ quadrants().save(OUT_DIR / "still.avif", quality=95, subsampling="4:4:4")
 frames[0].save(OUT_DIR / "animated.avif", save_all=True, append_images=frames[1:], duration=100, quality=95)
 pillow_heif.register_heif_opener()
 quadrants().save(OUT_DIR / "still.heic", quality=95)
+exif = Image.Exif()
+exif[0x0110] = "Test Camera"
+exif[0x8769] = {0x829A: IFDRational(1, 250)}
+quadrants().save(OUT_DIR / "exif.heic", quality=95, exif=exif.tobytes())
 
 (OUT_DIR / "plain.svg").write_text(SVG, encoding="utf-8", newline="\n")
 (OUT_DIR / "plain.svgz").write_bytes(gzip.compress(SVG.encode("utf-8"), mtime=0))

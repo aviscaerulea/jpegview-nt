@@ -108,7 +108,7 @@ void * HeifReader::ReadImage(int &width,
 	heif_item_id exif_id;
 	if (heif_image_handle_get_list_of_metadata_block_IDs(handle.get(), "Exif", &exif_id, 1) == 1) {
 		size_t exif_size = heif_image_handle_get_metadata_size(handle.get(), exif_id);
-		// 65538 magic number comes from investigations by qbnu
+		// 65537 = 4 (offset) + 6 (Exif\0\0) + 65527 (largest TIFF data that fits into a JPEG APP1 block)
 		// see https://github.com/sylikc/jpegview/pull/213#pullrequestreview-1494451359 for more details
 		/*
 		* These libraries all have their own ideas about where to start the Exif data from.
@@ -118,19 +118,30 @@ void * HeifReader::ReadImage(int &width,
 		  The SS SS is a big-endian unsigned short representing the size of everything after FF E1.
 
 		  libjxl gives 00 00 00 00 [data]
-		  libheif gives 00 00 00 00 45 78 69 66 00 00 [data]
+		  libheif gives a 4 byte big-endian offset, followed by the data; the TIFF header starts at that offset (some files have 45 78 69 66 00 00 there)
 		  libavif, libwebp and libpng give [data], so they have different limits for size.
 
 		  If you want I can change it to 65536 + an offset and add notes explaining why.
 		*/
-		if (exif_size > 8 && exif_size < 65538) {
+		if (exif_size > 12 && exif_size < 65538) {
 			std::vector<uint8_t> exif(exif_size);
 			if (heif_image_handle_get_metadata(handle.get(), exif_id, exif.data()).code == heif_error_Ok) {
-				exif_chunk = malloc(exif_size);
-				if (exif_chunk != NULL) {
-					memcpy(exif_chunk, exif.data(), exif_size);
-					*((unsigned short*)exif_chunk) = _byteswap_ushort(0xFFE1);
-					*((unsigned short*)exif_chunk + 1) = _byteswap_ushort(exif_size - 2);
+				size_t offset = _byteswap_ulong(*(unsigned int*)exif.data());
+				if (offset <= exif_size - 4) {
+					const uint8_t* tiff = exif.data() + 4 + offset;
+					size_t tiff_size = exif_size - 4 - offset;
+					if (tiff_size >= 6 && memcmp(tiff, "Exif\0\0", 6) == 0) {
+						tiff += 6;
+						tiff_size -= 6;
+					}
+					if (tiff_size >= 8 && tiff_size <= 65527) {
+						exif_chunk = malloc(tiff_size + 10);
+						if (exif_chunk != NULL) {
+							memcpy(exif_chunk, "\xFF\xE1\0\0Exif\0\0", 10);
+							*((unsigned short*)exif_chunk + 1) = _byteswap_ushort((unsigned short)(tiff_size + 8));
+							memcpy((uint8_t*)exif_chunk + 10, tiff, tiff_size);
+						}
+					}
 				}
 			}
 		}
