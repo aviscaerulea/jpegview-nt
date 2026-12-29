@@ -545,6 +545,7 @@ CJPEGImage* PsdReader::ReadThumb(LPCTSTR strFileName, bool& bOutOfMemory)
 		if (pPixelData != NULL) {
 			Image = new CJPEGImage(nWidth, nHeight, pPixelData, pEXIFData,
 				nChannels, Helpers::CalculateJPEGFileHash(pBuffer, nJpegSize), IF_JPEG_Embedded, false, 0, 1, 0);
+			pPixelData = NULL;
 			Image->SetJPEGComment(Helpers::GetJPEGComment(pBuffer, nJpegSize));
 			Image->SetJPEGChromoSampling(eChromoSubSampling);
 		}
