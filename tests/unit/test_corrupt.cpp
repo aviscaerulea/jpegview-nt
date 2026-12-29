@@ -1,6 +1,9 @@
 #include "support.h"
+#include <psapi.h>
 #include <random>
 #include <stdlib.h>
+
+#pragma comment(lib, "psapi.lib")
 
 static std::vector<CString> FixtureNames() {
 	std::vector<CString> names;
@@ -144,4 +147,27 @@ TEST_CASE("行バイト数の表が 32 ビットを超える PSB は、読まな
 	// 表の大きさは 32768 × 32768 × 4 で、32 ビットでは 0 になる
 	Bytes psb = GrayPsd(2, 32768, 32768, 64, 1, Bytes(128 * 1024, 0));
 	CHECK_FALSE(loader.Load(temp.Write(_T("table.psb"), psb)).Image);
+}
+
+// このプロセスが確保しているメモリの量
+static size_t PrivateUsage() {
+	PROCESS_MEMORY_COUNTERS_EX counters = {};
+	REQUIRE(::GetProcessMemoryInfo(::GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&counters, sizeof(counters)));
+	return counters.PrivateUsage;
+}
+
+TEST_CASE("ICC プロファイルを複数持つ PSD を読み返しても、メモリが増え続けない") {
+	const unsigned int size = 16 * 1024 * 1024;
+	Bytes block = ResourceBlock(0x040f, size, Bytes(size, 0));
+	Bytes blocks = block;
+	blocks.insert(blocks.end(), block.begin(), block.end());
+	TempDir temp;
+	Loader loader;
+	CString path = temp.Write(_T("icc.psd"), InsertResources(blocks));
+	CHECK_UNARY(loader.Load(path).Image != nullptr);
+	size_t before = PrivateUsage();
+	for (int i = 1; i < 8; i++) {
+		CHECK_UNARY(loader.Load(path).Image != nullptr);
+	}
+	CHECK(PrivateUsage() < before + 64 * 1024 * 1024);
 }

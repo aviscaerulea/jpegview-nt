@@ -219,6 +219,7 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory)
 			switch (nResourceID) {
 				case 0x040F: // ICC Profile
 					if (nColorMode == MODE_RGB) {
+						delete[] pICCProfile;
 						pICCProfile = new(std::nothrow) char[nResourceSize];
 					}
 					if (pICCProfile != NULL) {
