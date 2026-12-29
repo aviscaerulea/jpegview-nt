@@ -2,11 +2,9 @@
 
 #include "stdafx.h"
 #include "MaxImageDef.h"
-#include <shlwapi.h>
 #include <new>
 
 #pragma comment(lib, "WindowsCodecs.lib")
-#pragma comment(lib, "shlwapi.lib")
 
 
 #define IFS(fn)                \
@@ -52,7 +50,8 @@ __declspec(dllexport) byte* __stdcall LoadImageWithWIC(LPCWSTR fileName, Allocat
 	unsigned int* width, unsigned int* height) {
 
 	// The JPEG XR decoder of Windows never releases its stream if a corrupt file has no frame.
-	// A decoder created from the file name would keep the file open until the process ends.
+	// A decoder created from the file name would keep the file open until the process ends, so it reads
+	// from a copy in memory, which is emptied at the end in this case.
 	IStream *piStream = CopyFileToStream(fileName);
 	if (piStream == NULL) {
 		return NULL;
@@ -93,6 +92,10 @@ __declspec(dllexport) byte* __stdcall LoadImageWithWIC(LPCWSTR fileName, Allocat
 
 	RELEASE_INTERFACE(piDecoder);
 	RELEASE_INTERFACE(piImagingFactory);
+	if (frameCount == 0) {
+		const ULARGE_INTEGER empty = { 0 };
+		piStream->SetSize(empty);
+	}
 	RELEASE_INTERFACE(piStream);
 
 	return bitmapBuffer;
@@ -111,7 +114,13 @@ static IStream* CopyFileToStream(LPCWSTR fileName) {
 		byte* buffer = new(std::nothrow) byte[(size_t)size.QuadPart];
 		DWORD read = 0;
 		if (buffer != NULL && ReadFile(file, buffer, (DWORD)size.QuadPart, &read, NULL) && read == size.QuadPart) {
-			piStream = SHCreateMemStream(buffer, read);
+			ULONG written = 0;
+			const LARGE_INTEGER start = { 0 };
+			if (SUCCEEDED(CreateStreamOnHGlobal(NULL, TRUE, &piStream)) &&
+				(FAILED(piStream->Write(buffer, read, &written)) || written != read ||
+				FAILED(piStream->Seek(start, STREAM_SEEK_SET, NULL)))) {
+				RELEASE_INTERFACE(piStream);
+			}
 		}
 		delete[] buffer;
 	}

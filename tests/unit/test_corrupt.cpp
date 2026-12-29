@@ -213,6 +213,23 @@ TEST_CASE("サムネイルを複数持つ PSD を読み返しても、メモリ�
 	CHECK(PrivateUsage() < before + 32 * 1024 * 1024);
 }
 
+TEST_CASE("フレームのない壊れた JPEG XR を読み返しても、メモリが増え続けない") {
+	const size_t padding = 20 * 1024 * 1024;
+	Bytes jxr = ReadBytes(FixturePath(_T("lossless.jxr")));
+	// 画像データの長さを表す項目の型を、存在しない型にする
+	jxr[108] = 0x0d;
+	jxr.resize(jxr.size() + padding);
+	TempDir temp;
+	Loader loader;
+	CString path = temp.Write(_T("broken.jxr"), jxr);
+	CHECK_FALSE(loader.Load(path).Image);
+	size_t before = PrivateUsage();
+	for (int i = 0; i < 4; i++) {
+		CHECK_FALSE(loader.Load(path).Image);
+	}
+	CHECK(PrivateUsage() < before + padding);
+}
+
 // 本文を svg 要素で囲んだ SVG
 static Bytes Svg(const std::string& body, const std::string& prolog = "") {
 	std::string svg = prolog + "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\">" + body + "</svg>";
