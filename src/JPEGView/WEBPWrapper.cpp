@@ -12,29 +12,24 @@ struct WebpReaderWriter::webp_cache {
 	WebPAnimDecoder* decoder;
 	WebPData data;
 	int prev_frame_timestamp;
+	int next_frame; // index of the frame that the decoder returns next
 	int width;
 	int height;
 	void* transform;
 };
 
-WebpReaderWriter::webp_cache WebpReaderWriter::cache = { 0 };
+WebpReaderWriter::WebpReaderWriter() : cache(*new webp_cache{ 0 }) {}
 
-// WebP decoder static cache lock (RAII pattern)
-class CWebpLock {
-public:
-	CWebpLock() { ::InitializeCriticalSection(&m_cs); }
-	~CWebpLock() { ::DeleteCriticalSection(&m_cs); }
-	void Lock() { ::EnterCriticalSection(&m_cs); }
-	void Unlock() { ::LeaveCriticalSection(&m_cs); }
-private:
-	CRITICAL_SECTION m_cs;
-};
-static CWebpLock s_webpLock;
+WebpReaderWriter::~WebpReaderWriter() {
+	DeleteCache();
+	delete &cache;
+}
 
 void* WebpReaderWriter::ReadImage(int& width,
 	int& height,
 	int& nchannels,
 	bool& has_animation,
+	int frame_index,
 	int& frame_count,
 	int& frame_time,
 	void*& exif_chunk,
@@ -42,9 +37,6 @@ void* WebpReaderWriter::ReadImage(int& width,
 	const void* buffer,
 	int sizebytes)
 {
-	// Lock WebP decoder (thread safety)
-	s_webpLock.Lock();
-
 	uint8* pPixelData = NULL;
 	WebPBitstreamFeatures features;
 	width = height = 0;
@@ -54,20 +46,16 @@ void* WebpReaderWriter::ReadImage(int& width,
 
 	if (!cache.decoder || !cache.data.bytes) {
 		if (!WebPGetInfo((const uint8_t*)buffer, sizebytes, &width, &height)) {
-			s_webpLock.Unlock();
 			return NULL;
 		}
 		if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) {
-			s_webpLock.Unlock();
 			return NULL;
 		}
 		if (WebPGetFeatures((const uint8_t*)buffer, sizebytes, &features) != VP8_STATUS_OK) {
-			s_webpLock.Unlock();
 			return NULL;
 		}
 		if ((double)width * height > MAX_IMAGE_PIXELS) {
 			outOfMemory = true;
-			s_webpLock.Unlock();
 			return NULL;
 		}
 
@@ -103,16 +91,19 @@ void* WebpReaderWriter::ReadImage(int& width,
 			pPixelData = new(std::nothrow) unsigned char[size];
 			if (pPixelData == NULL) {
 				outOfMemory = true;
-				s_webpLock.Unlock();
+				ICCProfileTransform::DeleteTransform(transform);
 				return NULL;
 			}
-			WebPDecodeBGRAInto((const uint8_t*)buffer, sizebytes, pPixelData, size, nStride);
+			if (WebPDecodeBGRAInto((const uint8_t*)buffer, sizebytes, pPixelData, size, nStride) == NULL) {
+				delete[] pPixelData;
+				ICCProfileTransform::DeleteTransform(transform);
+				return NULL;
+			}
 
 			// ICCP transform in place
 			ICCProfileTransform::DoTransform(transform, pPixelData, pPixelData, width, height);
 			ICCProfileTransform::DeleteTransform(transform);
 
-			s_webpLock.Unlock();
 			return pPixelData;
 		}
 	
@@ -124,7 +115,7 @@ void* WebpReaderWriter::ReadImage(int& width,
 		uint8_t* cached_webp_bytes = new(std::nothrow) uint8_t[sizebytes];
 		if (cached_webp_bytes == NULL) {
 			outOfMemory = true;
-			s_webpLock.Unlock();
+			ICCProfileTransform::DeleteTransform(transform);
 			return NULL;
 		}
 		memcpy(cached_webp_bytes, buffer, sizebytes);
@@ -141,36 +132,40 @@ void* WebpReaderWriter::ReadImage(int& width,
 	height = cache.height;
 
 	if (decoder == NULL) {
-		s_webpLock.Unlock();
 		return NULL;
 	}
 
-	// Decode frame
-	int timestamp;
-	uint8_t* buf;
-	if (!WebPAnimDecoderHasMoreFrames(decoder))
-		WebPAnimDecoderReset(decoder);
-	if (!WebPAnimDecoderGetNext(decoder, &buf, &timestamp)) {
-		s_webpLock.Unlock();
+	pPixelData = new(std::nothrow) unsigned char[(size_t)width * height * nchannels];
+	if (pPixelData == NULL) {
+		outOfMemory = true;
 		return NULL;
+	}
+
+	// The frames build on each other: going back means decoding from the first frame again
+	if (frame_index < cache.next_frame) {
+		WebPAnimDecoderReset(decoder);
+		cache.next_frame = 0;
+		cache.prev_frame_timestamp = 0;
+	}
+	int timestamp = 0;
+	uint8_t* buf = NULL;
+	while (cache.next_frame <= frame_index) {
+		cache.prev_frame_timestamp = timestamp > 0 ? timestamp : cache.prev_frame_timestamp;
+		if (!WebPAnimDecoderGetNext(decoder, &buf, &timestamp)) {
+			delete[] pPixelData;
+			return NULL;
+		}
+		cache.next_frame++;
 	}
 
 	// Set frametime and frame count
 	WebPAnimInfo anim_info;
 	WebPAnimDecoderGetInfo(decoder, &anim_info);
 	frame_count = max(anim_info.frame_count, 1);
+	has_animation = true;
 	timestamp = max(timestamp, 0);
-	if (timestamp < cache.prev_frame_timestamp)
-		cache.prev_frame_timestamp = 0;
-	frame_time = timestamp - cache.prev_frame_timestamp;
+	frame_time = max(timestamp - cache.prev_frame_timestamp, 0);
 	cache.prev_frame_timestamp = timestamp;
-
-	pPixelData = new(std::nothrow) unsigned char[(size_t)width * height * nchannels];
-	if (pPixelData == NULL) {
-		outOfMemory = true;
-		s_webpLock.Unlock();
-		return NULL;
-	}
 
 	// Try copying with ICCP transform
 	if (!ICCProfileTransform::DoTransform(cache.transform, buf, pPixelData, width, height)) {
@@ -178,18 +173,15 @@ void* WebpReaderWriter::ReadImage(int& width,
 		memcpy(pPixelData, buf, (size_t)width * height * nchannels);
 	}
 
-	s_webpLock.Unlock();
 	return pPixelData;
 
 }
 
 void WebpReaderWriter::DeleteCache() {
-	s_webpLock.Lock();
 	WebPAnimDecoderDelete(cache.decoder);
-	WebPDataClear(&cache.data);
+	delete[] cache.data.bytes;
 	ICCProfileTransform::DeleteTransform(cache.transform);
 	cache = { 0 };
-	s_webpLock.Unlock();
 }
 
 void* WebpReaderWriter::Compress(const void* source,

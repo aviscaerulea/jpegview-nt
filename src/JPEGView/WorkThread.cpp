@@ -15,13 +15,11 @@ CWorkThread::CWorkThread(bool bCoInitialize)
 	::InitializeCriticalSection(&m_csList);
 	m_wakeUp = ::CreateEvent(0, TRUE, FALSE, NULL);
 
-	m_hThread = (HANDLE)_beginthread(ThreadFunc, 0, this);
+	m_hThread = (HANDLE)_beginthreadex(NULL, 0, ThreadFunc, this, 0, NULL);
 }
 
 CWorkThread::~CWorkThread(void) {
-	if (!m_bTerminate) {
-		Terminate();
-	}
+	Terminate();
 	// キュー残留リクエストの解放
 	// Terminate 完了後はワーカースレッドが動いていないため m_csList は不要だが、安全のため取得する
 	::EnterCriticalSection(&m_csList);
@@ -58,13 +56,17 @@ void CWorkThread::ProcessAsync(CRequestBase* pRequest) {
 	::SetEvent(m_wakeUp);
 }
 
-void CWorkThread::Terminate() { 
+bool CWorkThread::Terminate() {
 	m_bTerminate = true;
 	if (m_hThread != NULL) {
 		::SetEvent(m_wakeUp);
-		::WaitForSingleObject(m_hThread, 10000);
+		if (::WaitForSingleObject(m_hThread, 10000) != WAIT_OBJECT_0) {
+			return false;
+		}
+		::CloseHandle(m_hThread);
 		m_hThread = NULL;
 	}
+	return true;
 }
 
 void CWorkThread::Abort() {
@@ -75,6 +77,7 @@ void CWorkThread::Abort() {
 				::TerminateThread(m_hThread, 1);
 				::WaitForSingleObject(m_hThread, 100);
 			}
+			::CloseHandle(m_hThread);
 			m_hThread = NULL;
 		}
 	} catch (...) {
@@ -86,7 +89,7 @@ void CWorkThread::Abort() {
 // Private
 /////////////////////////////////////////////////////////////////////////////////////////////
 
-void CWorkThread::ThreadFunc(void* arg) {
+unsigned __stdcall CWorkThread::ThreadFunc(void* arg) {
 
 	CWorkThread* thisPtr = (CWorkThread*) arg;
 	if (thisPtr->m_bCoInitialize) {
@@ -142,7 +145,7 @@ void CWorkThread::ThreadFunc(void* arg) {
 	if (thisPtr->m_bCoInitialize) {
 		::CoUninitialize();
 	}
-	_endthread();
+	return 0;
 }
 
 void CWorkThread::DeleteAllRequestsMarkedForDeletion(CWorkThread* thisPtr) {

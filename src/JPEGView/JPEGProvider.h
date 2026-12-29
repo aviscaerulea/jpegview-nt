@@ -81,6 +81,7 @@ private:
 		bool OutOfMemory; // true if the image failed loading due to out of memory
 		bool ExceptionError; // true if the image failed loading due to an unhandled exception
 		int AccessTimeStamp; // LRU handling
+		CImageLoadThread* Thread; // thread that has been chosen to load the image
 		CImageLoadThread* HandlingThread; // thread that is loading the image, NULL when image is ready
 		HANDLE EventFinished; // event fired when image has finished loading
 
@@ -96,6 +97,7 @@ private:
 			OutOfMemory = false;
 			ExceptionError = false;
 			AccessTimeStamp = -1;
+			Thread = NULL;
 			HandlingThread = NULL;
 			EventFinished = ::CreateEvent(NULL, TRUE, FALSE, NULL);
 		}
@@ -116,7 +118,7 @@ private:
 
 	bool WaitForAsyncRequest(int nHandle, int nMessage);
 	void GetLoadedImageFromWorkThread(CImageRequest* pRequest);
-	CImageLoadThread* SearchThreadForNewRequest(void);
+	CImageLoadThread* SearchThreadForNewRequest(LPCTSTR sFileName);
 	void RemoveUnusedImages(bool bRemoveAlsoReadAhead);
 	CImageRequest* StartRequestAndWaitUntilReady(LPCTSTR sFileName, int nFrameIndex, const CProcessParams & processParams);
 	CImageRequest* StartNewRequest(LPCTSTR sFileName, int nFrameIndex, const CProcessParams & processParams);

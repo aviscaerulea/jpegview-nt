@@ -37,8 +37,9 @@ public:
 	CWorkThread(bool bCoInitialize);
 	virtual ~CWorkThread(void);
 
-	// Clean termination, finishes the currently processed request before terminating
-	void Terminate();
+	// Clean termination, finishes the currently processed request before terminating.
+	// Returns false if the thread is still running after 10 seconds. The object must not be deleted in this case.
+	bool Terminate();
 
 	// Aborts the thread immediately. Leaves an undefined state - only call on process termination.
 	void Abort();
@@ -72,7 +73,7 @@ protected:
 	volatile bool m_bTerminate; // flags termination for thread
 
 private:
-	static void  __cdecl ThreadFunc(void* arg);
+	static unsigned __stdcall ThreadFunc(void* arg);
 	static void DeleteAllRequestsMarkedForDeletion(CWorkThread* thisPtr);
 
 	bool m_bCoInitialize;

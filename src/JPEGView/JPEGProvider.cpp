@@ -21,7 +21,10 @@ CJPEGProvider::CJPEGProvider(HWND handlerWnd, int nNumThreads, int nNumBuffers) 
 
 CJPEGProvider::~CJPEGProvider(void) {
 	for (int i = 0; i < m_nNumThread; i++) {
-		delete m_pWorkThreads[i];
+		// a thread that hangs in a decoder is left to the end of the process
+		if (m_pWorkThreads[i]->Terminate()) {
+			delete m_pWorkThreads[i];
+		}
 	}
 	delete[] m_pWorkThreads;
 	std::list<CImageRequest*>::iterator iter;
@@ -111,7 +114,8 @@ CJPEGImage* CJPEGProvider::RequestImage(CFileList* pFileList, EReadAheadDirectio
 			int nBackwardRequests = max(0, nAvailableSlots - nForwardRequests);
 
 			// TOGGLE の場合は双方向先読みしない（2 画像間の切り替え専用）
-			if (eDirection == TOGGLE) {
+			// Animations are decoded frame by frame, going back means decoding from the first frame again
+			if (eDirection == TOGGLE || (pRequest->Image != NULL && pRequest->Image->IsAnimation())) {
 				nBackwardRequests = 0;
 			}
 
@@ -188,7 +192,11 @@ bool CJPEGProvider::ClearRequest(CJPEGImage* pImage, bool releaseLockedFile) {
 	std::list<CImageRequest*>::iterator iter;
 	for (iter = m_requestList.begin( ); iter != m_requestList.end( ); iter++ ) {
 		if ((*iter)->Image == pImage) {
-			if (releaseLockedFile) m_pWorkThreads[0]->ReleaseFile((*iter)->FileName);
+			if (releaseLockedFile) {
+				for (int i = 0; i < m_nNumThread; i++) {
+					m_pWorkThreads[i]->ReleaseFile((*iter)->FileName);
+				}
+			}
 			// images that are not ready cannot be removed yet
 			if ((*iter)->Ready) {
 				DeleteElementAt(iter);
@@ -261,8 +269,8 @@ CJPEGProvider::CImageRequest* CJPEGProvider::StartNewRequest(LPCTSTR sFileName, 
 	::OutputDebugString(_T("Start new request: ")); ::OutputDebugString(sFileName); ::OutputDebugString(_T("\n"));
 #endif
 	CImageRequest* pRequest = new CImageRequest(sFileName, nFrameIndex);
+	pRequest->Thread = pRequest->HandlingThread = SearchThreadForNewRequest(sFileName);
 	m_requestList.push_back(pRequest);
-	pRequest->HandlingThread = SearchThreadForNewRequest();
 	pRequest->Handle = pRequest->HandlingThread->AsyncLoad(pRequest->FileName, nFrameIndex,
 		processParams, m_hHandlerWnd, pRequest->EventFinished);
 	return pRequest;
@@ -282,7 +290,14 @@ void CJPEGProvider::GetLoadedImageFromWorkThread(CImageRequest* pRequest) {
 	}
 }
 
-CImageLoadThread* CJPEGProvider::SearchThreadForNewRequest(void) {
+CImageLoadThread* CJPEGProvider::SearchThreadForNewRequest(LPCTSTR sFileName) {
+	// The thread that has read a frame of this file keeps the file open for the next frames
+	for (CImageRequest* pRequest : m_requestList) {
+		if (_tcsicmp(pRequest->FileName, sFileName) == 0) {
+			return pRequest->Thread;
+		}
+	}
+
 	int nSmallestHandle = INT_MAX;
 	CImageLoadThread* pBestOccupiedThread = NULL;
 	for (int i = 0; i < m_nNumThread; i++) {

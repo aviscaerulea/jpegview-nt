@@ -12,19 +12,26 @@
 #define TYPE_LabA_8 (COLORSPACE_SH(PT_Lab)|EXTRA_SH(1)|CHANNELS_SH(3)|BYTES_SH(1))
 
 
-void* ICCProfileTransform::sRGBProfile = NULL;
+// The profile that all threads convert to, NULL if lcms2.dll is not found or out of memory
+static cmsHPROFILE GetSRGBProfile()
+{
+	static cmsHPROFILE profile = []() -> cmsHPROFILE {
+		try {
+			return cmsCreate_sRGBProfile();
+		} catch (...) {
+			return NULL;
+		}
+	}();
+	return profile;
+}
 
 void* ICCProfileTransform::CreateTransform(const void* profile, unsigned int size, PixelFormat format)
 {
 	if (profile == NULL || size == 0)
 		return NULL; // No ICC Profile
-	if (sRGBProfile == NULL) {
-		try {
-			sRGBProfile = cmsCreate_sRGBProfile();
-		} catch (...) {}
-	}
+	cmsHPROFILE sRGBProfile = GetSRGBProfile();
 	if (sRGBProfile == NULL)
-		return NULL; // lcms2.dll not found or out of memory
+		return NULL;
 	cmsHPROFILE hInProfile = cmsOpenProfileFromMem(profile, size);
 	if (hInProfile == NULL)
 		return NULL; // Invalid profile
@@ -93,16 +100,12 @@ void ICCProfileTransform::DeleteTransform(void* transform)
 
 void* ICCProfileTransform::CreateLabTransform(PixelFormat format) {
 	cmsHTRANSFORM transform = NULL;
-	cmsHPROFILE hLabProfile = NULL;
-	try {
-		hLabProfile = cmsCreateLab4Profile(cmsD50_xyY());
-		if (sRGBProfile == NULL) {
-			sRGBProfile = cmsCreate_sRGBProfile();
-		}
-	} catch (...) {}
-
-	if (hLabProfile == NULL || sRGBProfile == NULL)
-		return NULL; // Could not create profile
+	cmsHPROFILE sRGBProfile = GetSRGBProfile();
+	if (sRGBProfile == NULL)
+		return NULL;
+	cmsHPROFILE hLabProfile = cmsCreateLab4Profile(cmsD50_xyY());
+	if (hLabProfile == NULL)
+		return NULL;
 
 	// Create transform from CIELAB D50 (Photoshop "Lab mode") to sRGB
 	cmsUInt32Number flags = cmsFLAGS_BLACKPOINTCOMPENSATION | cmsFLAGS_COPY_ALPHA;

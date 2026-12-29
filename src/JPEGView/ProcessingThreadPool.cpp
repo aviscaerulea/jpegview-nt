@@ -65,8 +65,9 @@ void CProcessingThreadPool::CreateThreadPoolThreads() {
 
 void CProcessingThreadPool::StopAllThreads() {
 	for (int i = 0; i < m_nNumThreads; i++) {
-		m_threads[i]->Terminate();
-		delete m_threads[i];
+		if (m_threads[i]->Terminate()) {
+			delete m_threads[i];
+		}
 	}
 	delete[] m_threads;
 	m_nNumThreads = 0;

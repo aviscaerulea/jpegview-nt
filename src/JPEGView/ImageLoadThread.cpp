@@ -42,7 +42,7 @@ static EImageFormat GetImageFormat(LPCTSTR sFileName) {
 	if ((fptr = _tfopen(sFileName, _T("rb"))) == NULL) {
 		return IF_Unknown;
 	}
-	unsigned char header[16];
+	unsigned char header[16] = { 0 };
 	int nSize = (int)fread((void*)header, 1, 16, fptr);
 	fclose(fptr);
 	if (nSize < 2) {
@@ -228,6 +228,7 @@ CImageLoadThread::CImageLoadThread(void) : CWorkThread(true) {
 }
 
 CImageLoadThread::~CImageLoadThread(void) {
+	Terminate(); // the thread uses the members deleted below
 	DeleteCachedGDIBitmap();
 	DeleteCachedWebpDecoder();
 	DeleteCachedPngDecoder();
@@ -455,32 +456,27 @@ void CImageLoadThread::DeleteCachedGDIBitmap() {
 }
 
 void CImageLoadThread::DeleteCachedWebpDecoder() {
-	WebpReaderWriter::DeleteCache();
+	m_webpReader.DeleteCache();
 	m_sLastWebpFileName.Empty();
 }
 
 void CImageLoadThread::DeleteCachedPngDecoder() {
 #ifndef WINXP
-	PngReader::DeleteCache();
+	m_pngReader.DeleteCache();
 	m_sLastPngFileName.Empty();
 #endif
 }
 
 void CImageLoadThread::DeleteCachedJxlDecoder() {
 #ifndef WINXP
-	JxlReader::DeleteCache();
+	m_jxlReader.DeleteCache();
 	m_sLastJxlFileName.Empty();
 #endif
 }
 
 void CImageLoadThread::DeleteCachedAvifDecoder() {
 #ifndef WINXP
-	// prevent crashing when libavif/dav1d fail or missing
-	UINT nPrevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
-	try {
-		AvifReader::DeleteCache();
-	} catch (...) {}
-	SetErrorMode(nPrevErrorMode);
+	m_avifReader.DeleteCache();
 	m_sLastAvifFileName.Empty();
 #endif
 }
@@ -524,30 +520,9 @@ static void AlphaBlendBackgroundParallel(uint32* pImage32, int nTotalPixels) {
 	}
 }
 
-// 診断トレースログ（%TEMP%\jpegview-nt-trace.log に追記）
-static void TraceLog(const char* fmt, ...) {
-	char msg[512];
-	va_list args;
-	va_start(args, fmt);
-	_vsnprintf_s(msg, sizeof(msg), _TRUNCATE, fmt, args);
-	va_end(args);
-
-	char path[MAX_PATH];
-	GetTempPathA(MAX_PATH, path);
-	strcat_s(path, "jpegview-nt-trace.log");
-	FILE* f = nullptr;
-	fopen_s(&f, path, "a");
-	if (f) { fputs(msg, f); fputc('\n', f); fclose(f); }
-}
-
 void CImageLoadThread::ProcessReadJPEGRequest(CRequest * request) {
-	char mbFileName[512] = {};
-	WideCharToMultiByte(CP_UTF8, 0, request->FileName, -1, mbFileName, sizeof(mbFileName)-1, nullptr, nullptr);
-	TraceLog("[JPEG] START: %s", mbFileName);
-
 	HANDLE hFile = ::CreateFile(request->FileName, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
 	if (hFile == INVALID_HANDLE_VALUE) {
-		TraceLog("[JPEG] CreateFile FAILED");
 		return;
 	}
 
@@ -595,10 +570,7 @@ void CImageLoadThread::ProcessReadJPEGRequest(CRequest * request) {
 				bool bOutOfMemory;
 				// int nTicks = ::GetTickCount();
 
-				TraceLog("[JPEG] calling TurboJpeg::ReadImage  filesize=%lld", nFileSize);
 				void* pPixelData = TurboJpeg::ReadImage(nWidth, nHeight, nBPP, eChromoSubSampling, bOutOfMemory, pBuffer, nFileSize);
-				TraceLog("[JPEG] TurboJpeg done  pPixels=%p w=%d h=%d bpp=%d subsamp=%d oom=%d",
-					pPixelData, nWidth, nHeight, nBPP, (int)eChromoSubSampling, (int)bOutOfMemory);
 
 				/*
 				TCHAR buffer[20];
@@ -609,33 +581,25 @@ void CImageLoadThread::ProcessReadJPEGRequest(CRequest * request) {
 				// Color and b/w JPEG is supported
 				if (pPixelData != NULL && (nBPP == 3 || nBPP == 1)) {
 					void* pEXIF = Helpers::FindEXIFBlock(pBuffer, nFileSize);
-					TraceLog("[JPEG] FindEXIFBlock=%p  calling CJPEGImage ctor", pEXIF);
 					request->Image = new CJPEGImage(nWidth, nHeight, pPixelData,
 						pEXIF, nBPP,
 						Helpers::CalculateJPEGFileHash(pBuffer, nFileSize), IF_JPEG, false, 0, 1, 0);
-					TraceLog("[JPEG] CJPEGImage ctor done  image=%p", request->Image);
 					request->Image->SetJPEGComment(Helpers::GetJPEGComment(pBuffer, nFileSize));
 					request->Image->SetJPEGChromoSampling(eChromoSubSampling);
-					TraceLog("[JPEG] image setup complete");
 				} else if (bOutOfMemory) {
-					TraceLog("[JPEG] OutOfMemory");
 					request->OutOfMemory = true;
 				} else {
 					// failed, try GDI+
-					TraceLog("[JPEG] TurboJpeg failed -> GDI+ fallback");
 					delete[] pPixelData;
 					ProcessReadGDIPlusRequest(request);
-					TraceLog("[JPEG] GDI+ done  image=%p", request->Image);
 				}
 			}
 		}
 	} catch (...) {
-		TraceLog("[JPEG] EXCEPTION CAUGHT in ProcessReadJPEGRequest");
 		delete request->Image;
 		request->Image = NULL;
 		request->ExceptionError = true;
 	}
-	TraceLog("[JPEG] END");
 	::CloseHandle(hFile);
 	if (pBuffer) ::GlobalUnlock(hFileBuffer);
 	if (hFileBuffer) ::GlobalFree(hFileBuffer);
@@ -706,7 +670,7 @@ void CImageLoadThread::ProcessReadWEBPRequest(CRequest * request) {
 			int nFrameTimeMs = 0;
 			int nBPP;
 			void* pEXIFData;
-			uint8* pPixelData = (uint8*)WebpReaderWriter::ReadImage(nWidth, nHeight, nBPP, bHasAnimation, nFrameCount, nFrameTimeMs, pEXIFData, request->OutOfMemory, pBuffer, nFileSize);
+			uint8* pPixelData = (uint8*)m_webpReader.ReadImage(nWidth, nHeight, nBPP, bHasAnimation, request->FrameIndex, nFrameCount, nFrameTimeMs, pEXIFData, request->OutOfMemory, pBuffer, nFileSize);
 			if (pPixelData && nBPP == 4) {
 				// Multiply alpha value into each AABBGGRR pixel
 				AlphaBlendBackgroundParallel((uint32*)pPixelData, nWidth * nHeight);
@@ -715,12 +679,12 @@ void CImageLoadThread::ProcessReadWEBPRequest(CRequest * request) {
 					m_sLastWebpFileName = sFileName;
 				}
 				request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, pEXIFData, nBPP, 0, IF_WEBP, bHasAnimation, request->FrameIndex, nFrameCount, nFrameTimeMs);
-				free(pEXIFData);
 			}
 			else {
 				delete[] pPixelData;
 				DeleteCachedWebpDecoder();
 			}
+			free(pEXIFData);
 		}
 	} catch (...) {
 		delete request->Image;
@@ -785,7 +749,7 @@ void CImageLoadThread::ProcessReadPNGRequest(CRequest* request) {
 			// If UseEmbeddedColorProfiles is true and the image isn't animated, we should use GDI+ for better color management
 			bool bUseGDIPlus = CSettingsProvider::This().ForceGDIPlus() || CSettingsProvider::This().UseEmbeddedColorProfiles();
 			if (bUseCachedDecoder || !bUseGDIPlus || PngReader::MustUseLibpng(pBuffer, nFileSize))
-				pPixelData = (uint8*)PngReader::ReadImage(nWidth, nHeight, nBPP, bHasAnimation, nFrameCount, nFrameTimeMs, pEXIFData, request->OutOfMemory, pBuffer, nFileSize);
+				pPixelData = (uint8*)m_pngReader.ReadImage(nWidth, nHeight, nBPP, bHasAnimation, request->FrameIndex, nFrameCount, nFrameTimeMs, pEXIFData, request->OutOfMemory, pBuffer, nFileSize);
 #endif
 
 			if (pPixelData != NULL) {
@@ -846,7 +810,6 @@ void CImageLoadThread::ProcessReadJXLRequest(CRequest* request) {
 		}
 	}
 	char* pBuffer = NULL;
-	UINT nPrevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
 	try {
 		long long nFileSize = 0;
 		unsigned int nNumBytesRead;
@@ -870,7 +833,7 @@ void CImageLoadThread::ProcessReadJXLRequest(CRequest* request) {
 			int nWidth, nHeight, nBPP, nFrameCount, nFrameTimeMs;
 			bool bHasAnimation;
 			void* pEXIFData;
-			uint8* pPixelData = (uint8*)JxlReader::ReadImage(nWidth, nHeight, nBPP, bHasAnimation, nFrameCount, nFrameTimeMs, pEXIFData, request->OutOfMemory, pBuffer, nFileSize);
+			uint8* pPixelData = (uint8*)m_jxlReader.ReadImage(nWidth, nHeight, nBPP, bHasAnimation, request->FrameIndex, nFrameCount, nFrameTimeMs, pEXIFData, request->OutOfMemory, pBuffer, nFileSize);
 			if (pPixelData != NULL) {
 				if (bHasAnimation)
 					m_sLastJxlFileName = sFileName;
@@ -889,14 +852,9 @@ void CImageLoadThread::ProcessReadJXLRequest(CRequest* request) {
 		request->Image = NULL;
 		request->ExceptionError = true;
 	}
-	SetErrorMode(nPrevErrorMode);
 	if (!bUseCachedDecoder) {
 		::CloseHandle(hFile);
-		// pBuffer は JxlReader 内部の静的 cache.data に共有保持される。
-		// ここで delete[] するとアニメーション JXL の次フレーム要求時にダングリングポインタを参照、
-		// または DeleteCachedJxlDecoder() の free(cache.data) で二重解放となる。
-		// 解放は DeleteCachedJxlDecoder() に一元化される。
-		// delete[] pBuffer;
+		delete[] pBuffer;
 	}
 }
 #endif
@@ -921,7 +879,6 @@ void CImageLoadThread::ProcessReadAVIFRequest(CRequest* request) {
 		}
 	}
 	char* pBuffer = NULL;
-	UINT nPrevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
 	try {
 		long long nFileSize = 0;
 		unsigned int nNumBytesRead;
@@ -945,7 +902,7 @@ void CImageLoadThread::ProcessReadAVIFRequest(CRequest* request) {
 			int nWidth, nHeight, nBPP, nFrameCount, nFrameTimeMs;
 			bool bHasAnimation;
 			void* pEXIFData;
-			uint8* pPixelData = (uint8*)AvifReader::ReadImage(nWidth, nHeight, nBPP, bHasAnimation, request->FrameIndex, 
+			uint8* pPixelData = (uint8*)m_avifReader.ReadImage(nWidth, nHeight, nBPP, bHasAnimation, request->FrameIndex, 
 				nFrameCount, nFrameTimeMs, pEXIFData, request->OutOfMemory, pBuffer, nFileSize);
 			if (pPixelData != NULL) {
 				if (bHasAnimation)
@@ -966,7 +923,6 @@ void CImageLoadThread::ProcessReadAVIFRequest(CRequest* request) {
 		request->Image = NULL;
 		request->ExceptionError = true;
 	}
-	SetErrorMode(nPrevErrorMode);
 	if (!bUseCachedDecoder) {
 		::CloseHandle(hFile);
 		delete[] pBuffer;
@@ -986,7 +942,6 @@ void CImageLoadThread::ProcessReadHEIFRequest(CRequest* request) {
 	char* pBuffer = NULL;
 	bool bFallbackToWIC = false;
 	bool bDllLoadFailure = false;
-	UINT nPrevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
 	try {
 		unsigned int nNumBytesRead;
 		// Don't read too huge files
@@ -1031,7 +986,6 @@ void CImageLoadThread::ProcessReadHEIFRequest(CRequest* request) {
 		bFallbackToWIC = true;
 		bDllLoadFailure = true;
 	}
-	SetErrorMode(nPrevErrorMode);
 	::CloseHandle(hFile);
 	delete[] pBuffer;
 
@@ -1103,7 +1057,6 @@ void CImageLoadThread::ProcessReadRAWRequest(CRequest * request) {
 
 #ifndef WINXP
 		// Try with libraw
-		UINT nPrevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
 		try {
 			if (fullsize == 2 || fullsize == 3) {
 				request->Image = RawReader::ReadImage(request->FileName, bOutOfMemory, fullsize == 2);
@@ -1114,7 +1067,6 @@ void CImageLoadThread::ProcessReadRAWRequest(CRequest * request) {
 		} catch (...) {
 			// libraw.dll not found or VC++ Runtime not installed
 		}
-		SetErrorMode(nPrevErrorMode);
 #else
 		fullsize = fullsize == 1;
 
@@ -1172,7 +1124,6 @@ void CImageLoadThread::ProcessReadSVGRequest(CRequest* request) {
 	HANDLE hFile = ::CreateFile(request->FileName, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
 	if (hFile == INVALID_HANDLE_VALUE) return;
 
-	UINT nPrevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
 	try {
 		long long nFileSize = Helpers::GetFileSize(hFile);
 		if (nFileSize > MAX_SVG_FILE_SIZE) {
@@ -1184,7 +1135,6 @@ void CImageLoadThread::ProcessReadSVGRequest(CRequest* request) {
 			if (!::ReadFile(hFile, fileBuffer, (DWORD)nFileSize, &bytesRead, NULL) || bytesRead != nFileSize) {
 				delete[] fileBuffer;
 				::CloseHandle(hFile);
-				SetErrorMode(nPrevErrorMode);
 				return;
 			}
 
@@ -1206,7 +1156,6 @@ void CImageLoadThread::ProcessReadSVGRequest(CRequest* request) {
 		request->Image = NULL;
 		request->ExceptionError = true;
 	}
-	SetErrorMode(nPrevErrorMode);
 	::CloseHandle(hFile);
 }
 

@@ -33,7 +33,4 @@ public:
 	static void DeleteTransform(void* transform);
 
 	static void* CreateLabTransform(PixelFormat format);
-
-private:
-	static void* sRGBProfile;
 };

@@ -3,6 +3,12 @@
 
 #include "ProcessParams.h"
 #include "WorkThread.h"
+#include "PNGWrapper.h"
+#include "WEBPWrapper.h"
+#ifndef WINXP
+#include "JXLWrapper.h"
+#include "AVIFWrapper.h"
+#endif
 #include <gdiplus.h>
 
 class CJPEGImage;
@@ -94,10 +100,16 @@ private:
 
 	Gdiplus::Bitmap* m_pLastBitmap; // Last read GDI+ bitmap, cached to speed up GIF animations
 	CString m_sLastFileName; // Only for GDI+ files
+	WebpReaderWriter m_webpReader;
 	CString m_sLastWebpFileName; // Only for animated WebP files
+#ifndef WINXP
+	PngReader m_pngReader;
 	CString m_sLastPngFileName; // Only for animated PNG files
+	JxlReader m_jxlReader;
 	CString m_sLastJxlFileName; // Only for animated JPEG XL files
+	AvifReader m_avifReader;
 	CString m_sLastAvifFileName; // Only for animated AVIF files
+#endif
 
 	virtual void ProcessRequest(CRequestBase& request);
 	virtual void AfterFinishProcess(CRequestBase& request);

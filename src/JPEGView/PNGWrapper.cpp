@@ -5,7 +5,7 @@
 #ifndef WINXP
 #include "png.h"
 #include "MaxImageDef.h"
-#include <stdexcept>
+#include <new>
 
 // Uncomment to build without APNG support
 //#undef PNG_APNG_SUPPORTED
@@ -54,39 +54,33 @@ struct PngReader::png_cache {
 	unsigned short delay_den;
 	unsigned char dop;
 	unsigned char bop;
-	unsigned int first;
+	bool first_is_hidden; // the first image of the file is not part of the animation
+	bool canvas_is_empty; // no frame of the animation is drawn on the canvas yet
 	png_bytepp rows_image;
 	png_bytepp rows_frame;
 	unsigned char* p_image;
 	unsigned char* p_frame;
 	unsigned char* p_temp;
-	unsigned int size;
+	size_t size;
 	unsigned int width;
 	unsigned int height;
 	unsigned int channels;
-	unsigned int frame_index;
+	unsigned int next_frame; // index of the frame that ReadNextFrame decodes next
 	png_uint_32 frame_count;
 	void* buffer;
 	size_t buffer_size;
 	size_t buffer_offset;
 };
 
-PngReader::png_cache PngReader::cache = { 0 };
+PngReader::PngReader() : cache(*new png_cache{ 0 }) {}
 
-// PNG decoder static cache lock (RAII pattern)
-class CPngLock {
-public:
-	CPngLock() { ::InitializeCriticalSection(&m_cs); }
-	~CPngLock() { ::DeleteCriticalSection(&m_cs); }
-	void Lock() { ::EnterCriticalSection(&m_cs); }
-	void Unlock() { ::LeaveCriticalSection(&m_cs); }
-private:
-	CRITICAL_SECTION m_cs;
-};
-static CPngLock s_pngLock;
+PngReader::~PngReader() {
+	DeleteCache();
+	delete &cache;
+}
 
 #ifdef PNG_APNG_SUPPORTED
-void BlendOver(unsigned char** rows_dst, unsigned char** rows_src, unsigned int x, unsigned int y, unsigned int w, unsigned int h)
+static void BlendOver(unsigned char** rows_dst, unsigned char** rows_src, unsigned int x, unsigned int y, unsigned int w, unsigned int h)
 {
 	unsigned int  i, j;
 	int u, v, al;
@@ -120,17 +114,15 @@ void BlendOver(unsigned char** rows_dst, unsigned char** rows_src, unsigned int 
 }
 #endif
 
-void* PngReader::ReadNextFrame(void** exif_chunk, png_uint_32* exif_size)
+bool PngReader::ReadNextFrame(unsigned char* pixels)
 {
 	unsigned int j;
+	size_t row_size = (size_t)cache.width * cache.channels;
 	// libpng reports decoding errors by longjmp; the jmp_buf set in BeginReading belongs to a frame that has already returned
 	if (setjmp(png_jmpbuf(cache.png_ptr)))
 	{
 		DeleteCacheInternal(true);
-		return NULL;
-	}
-	if (exif_chunk != NULL && exif_size != NULL) {
-		png_get_eXIf_1(cache.png_ptr, cache.info_ptr, exif_size, (png_bytep*)exif_chunk);
+		return false;
 	}
 #ifdef PNG_APNG_SUPPORTED
 	if (png_get_valid(cache.png_ptr, cache.info_ptr, PNG_INFO_acTL))
@@ -138,7 +130,7 @@ void* PngReader::ReadNextFrame(void** exif_chunk, png_uint_32* exif_size)
 		png_read_frame_head(cache.png_ptr, cache.info_ptr);
 		png_get_next_frame_fcTL(cache.png_ptr, cache.info_ptr, &cache.w0, &cache.h0, &cache.x0, &cache.y0, &cache.delay_num, &cache.delay_den, &cache.dop, &cache.bop);
 	}
-	if (cache.frame_index == cache.first)
+	if (cache.canvas_is_empty)
 	{
 		cache.bop = PNG_BLEND_OP_SOURCE;
 		if (cache.dop == PNG_DISPOSE_OP_PREVIOUS)
@@ -158,11 +150,9 @@ void* PngReader::ReadNextFrame(void** exif_chunk, png_uint_32* exif_size)
 		for (j = 0; j < cache.h0; j++)
 			memcpy(cache.rows_image[j + cache.y0] + cache.x0 * 4, cache.rows_frame[j], cache.w0 * 4);
 
-	void* pixels = malloc((size_t)cache.width * cache.height * cache.channels);
-	if (pixels == NULL)
-		return NULL;
-	for (j = 0; j < cache.height; j++)
-		memcpy((char*)pixels + (size_t)j * cache.width * cache.channels, cache.rows_image[j], (size_t)cache.width * cache.channels);
+	if (pixels != NULL)
+		for (j = 0; j < cache.height; j++)
+			memcpy(pixels + j * row_size, cache.rows_image[j], row_size);
 
 #ifdef PNG_APNG_SUPPORTED
 	if (cache.dop == PNG_DISPOSE_OP_PREVIOUS)
@@ -172,196 +162,143 @@ void* PngReader::ReadNextFrame(void** exif_chunk, png_uint_32* exif_size)
 			for (j = 0; j < cache.h0; j++)
 				memset(cache.rows_image[j + cache.y0] + cache.x0 * 4, 0, cache.w0 * 4);
 #endif
-	cache.frame_index++;
-	cache.frame_index %= cache.frame_count;
-	return pixels;
+	return true;
 }
 
-bool PngReader::BeginReading(void* buffer, size_t sizebytes, bool& outOfMemory)
+bool PngReader::BeginReading(bool& outOfMemory)
 {
-	unsigned int    width, height, channels, rowbytes, size, j;
-	png_bytepp      rows_image;
-	png_bytepp      rows_frame;
-	unsigned char*  p_image;
-	unsigned char*  p_frame;
-	unsigned char*  p_temp;
-
-
-	png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-	png_infop   info_ptr = png_create_info_struct(png_ptr);
-
-	if (png_ptr && info_ptr)
+	cache.png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+	if (cache.png_ptr == NULL)
+		return false;
+	// Everything allocated from here on is held by the cache, which the caller deletes on failure
+	if (setjmp(png_jmpbuf(cache.png_ptr)))
+		return false;
+	cache.info_ptr = png_create_info_struct(cache.png_ptr);
+	if (cache.info_ptr == NULL)
+		return false;
+	// skip png signature since we already checked it
+	png_set_sig_bytes(cache.png_ptr, 8);
+	// custom read function so we can read from memory
+	png_rw_ptr read_data_fn = [](png_structp png_ptr, png_bytep outbuffer, png_size_t sizebytes)
 	{
-		// don't cache ptrs until image is valid or else causes a double-free later when destroying object in DeleteCacheInternal()
-
-		if (setjmp(png_jmpbuf(png_ptr)))
-		{
-			PngReader::DeleteCache();
-			throw std::runtime_error::runtime_error("Image contains errors.");
-		}
-		// skip png signature since we already checked it
-		png_set_sig_bytes(png_ptr, 8);
-		// custom read function so we can read from memory
-		png_rw_ptr read_data_fn = [](png_structp png_ptr, png_bytep outbuffer, png_size_t sizebytes)
-		{
-			png_voidp io_ptr = png_get_io_ptr(png_ptr);
-			if (io_ptr == NULL)
-				png_error(png_ptr, "png_get_io_ptr returned NULL");
-			else if (cache.buffer_offset + sizebytes > cache.buffer_size)
-				png_error(png_ptr, "Attempted to read out of bounds");
-			else
-			{
-				memcpy(outbuffer, (char*)io_ptr + cache.buffer_offset, sizebytes);
-				cache.buffer_offset += sizebytes;
-			}
-		};
-		png_set_read_fn(png_ptr, (char*)buffer, read_data_fn);
-		png_read_info(png_ptr, info_ptr);
-		png_set_expand(png_ptr);
-		png_set_strip_16(png_ptr);
-		png_set_gray_to_rgb(png_ptr);
-		png_set_add_alpha(png_ptr, 0xff, PNG_FILLER_AFTER);
-		png_set_bgr(png_ptr);
-		(void)png_set_interlace_handling(png_ptr);
-		png_read_update_info(png_ptr, info_ptr);
-		width = png_get_image_width(png_ptr, info_ptr);
-		height = png_get_image_height(png_ptr, info_ptr);
-		if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) {
-			png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
-			return false;
-		}
-		if (abs((double)width * height) > MAX_IMAGE_PIXELS) {
-			png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
-			outOfMemory = true;
-			return false;
-		}
-		channels = png_get_channels(png_ptr, info_ptr);
-		if (channels != 4)
-		{
-			png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
-			return false;
-		}
-		rowbytes = (unsigned int)png_get_rowbytes(png_ptr, info_ptr);
-		size = height * rowbytes;
-		p_image = (unsigned char*)malloc(size);
-		p_frame = (unsigned char*)malloc(size);
-		p_temp = (unsigned char*)malloc(size);
-		rows_image = (png_bytepp)malloc(height * sizeof(png_bytep));
-		rows_frame = (png_bytepp)malloc(height * sizeof(png_bytep));
-		if (p_image && p_frame && p_temp && rows_image && rows_frame)
-		{
-			png_uint_32     frames = 1;
-			png_uint_32     x0 = 0;
-			png_uint_32     y0 = 0;
-			png_uint_32     w0 = width;
-			png_uint_32     h0 = height;
-#ifdef PNG_APNG_SUPPORTED
-			png_uint_32     plays = 0;
-			unsigned short  delay_num = 1;
-			unsigned short  delay_den = 10;
-			unsigned char   dop = 0;
-			unsigned char   bop = 0;
-			unsigned int    first = (png_get_first_frame_is_hidden(png_ptr, info_ptr) != 0) ? 1 : 0;
-			if (png_get_valid(png_ptr, info_ptr, PNG_INFO_acTL))
-				png_get_acTL(png_ptr, info_ptr, &frames, &plays);
-#endif
-			for (j = 0; j < height; j++)
-				rows_image[j] = p_image + j * rowbytes;
-
-			for (j = 0; j < height; j++)
-				rows_frame[j] = p_frame + j * rowbytes;
-
-#ifdef PNG_APNG_SUPPORTED
-			cache.bop = bop;
-			// cache.plays = plays
-			cache.delay_den = delay_den;
-			cache.delay_num = delay_num;
-			cache.dop = dop;
-			cache.first = first;
-#endif
-			cache.channels = channels;
-			cache.h0 = h0;
-			cache.height = height;
-			// cache ptrs here, only if valid
-			cache.info_ptr = info_ptr;
-			cache.png_ptr = png_ptr;
-			cache.p_image = p_image;
-			cache.p_frame = p_frame;
-			cache.p_temp = p_temp;
-			cache.rows_frame = rows_frame;
-			cache.rows_image = rows_image;
-			cache.size = size;
-			cache.w0 = w0;
-			cache.width = width;
-			cache.x0 = x0;
-			cache.y0 = y0;
-			cache.frame_count = frames;
-			return frames > 0;
-		}
-		free(p_image);
-		free(rows_image);
-		free(rows_frame);
-		free(p_frame);
-		free(p_temp);
+		png_cache* reading = (png_cache*)png_get_io_ptr(png_ptr);
+		if (sizebytes > reading->buffer_size - reading->buffer_offset)
+			png_error(png_ptr, "Attempted to read out of bounds");
+		memcpy(outbuffer, (char*)reading->buffer + reading->buffer_offset, sizebytes);
+		reading->buffer_offset += sizebytes;
+	};
+	png_set_read_fn(cache.png_ptr, &cache, read_data_fn);
+	png_read_info(cache.png_ptr, cache.info_ptr);
+	png_set_expand(cache.png_ptr);
+	png_set_strip_16(cache.png_ptr);
+	png_set_gray_to_rgb(cache.png_ptr);
+	png_set_add_alpha(cache.png_ptr, 0xff, PNG_FILLER_AFTER);
+	png_set_bgr(cache.png_ptr);
+	(void)png_set_interlace_handling(cache.png_ptr);
+	png_read_update_info(cache.png_ptr, cache.info_ptr);
+	cache.width = png_get_image_width(cache.png_ptr, cache.info_ptr);
+	cache.height = png_get_image_height(cache.png_ptr, cache.info_ptr);
+	if (cache.width > MAX_IMAGE_DIMENSION || cache.height > MAX_IMAGE_DIMENSION)
+		return false;
+	if ((double)cache.width * cache.height > MAX_IMAGE_PIXELS) {
+		outOfMemory = true;
+		return false;
 	}
-	png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
-	return false;
+	cache.channels = png_get_channels(cache.png_ptr, cache.info_ptr);
+	if (cache.channels != 4)
+		return false;
+	size_t rowbytes = png_get_rowbytes(cache.png_ptr, cache.info_ptr);
+	cache.size = cache.height * rowbytes;
+	cache.p_image = (unsigned char*)calloc(cache.size, 1);
+	cache.p_frame = (unsigned char*)malloc(cache.size);
+	cache.p_temp = (unsigned char*)malloc(cache.size);
+	cache.rows_image = (png_bytepp)malloc(cache.height * sizeof(png_bytep));
+	cache.rows_frame = (png_bytepp)malloc(cache.height * sizeof(png_bytep));
+	if (!cache.p_image || !cache.p_frame || !cache.p_temp || !cache.rows_image || !cache.rows_frame) {
+		outOfMemory = true;
+		return false;
+	}
+	for (unsigned int j = 0; j < cache.height; j++) {
+		cache.rows_image[j] = cache.p_image + j * rowbytes;
+		cache.rows_frame[j] = cache.p_frame + j * rowbytes;
+	}
+
+	cache.w0 = cache.width;
+	cache.h0 = cache.height;
+	cache.frame_count = 1;
+	cache.canvas_is_empty = true;
+#ifdef PNG_APNG_SUPPORTED
+	png_uint_32 plays = 0;
+	cache.delay_num = 1;
+	cache.delay_den = 10;
+	if (png_get_valid(cache.png_ptr, cache.info_ptr, PNG_INFO_acTL)) {
+		png_get_acTL(cache.png_ptr, cache.info_ptr, &cache.frame_count, &plays);
+		cache.first_is_hidden = png_get_first_frame_is_hidden(cache.png_ptr, cache.info_ptr) != 0;
+		if (cache.first_is_hidden)
+			cache.frame_count--; // libpng counts the hidden image too
+	}
+#endif
+	return cache.frame_count > 0;
 }
 
 void* PngReader::ReadImage(int& width,
 	int& height,
 	int& nchannels,
 	bool& has_animation,
+	int frame_index,
 	int& frame_count,
 	int& frame_time,
 	void*& exif_chunk,
 	bool& outOfMemory,
-	void* buffer,
+	const void* buffer,
 	size_t sizebytes)
 {
-	// Lock PNG decoder (thread safety)
-	s_pngLock.Lock();
-
 	exif_chunk = NULL;
 	if (!cache.buffer) {
-		if (sizebytes < 8) {
-			s_pngLock.Unlock();
+		if (buffer == NULL || sizebytes <= 8)
 			return NULL;
-		}
 		cache.buffer = malloc(sizebytes-8);
 		if (!cache.buffer) {
-			s_pngLock.Unlock();
+			outOfMemory = true;
 			return NULL;
 		}
 		// copy everything except the PNG signature (first 8 bytes)
-		memcpy(cache.buffer, (char*)buffer+8, sizebytes-8);
+		memcpy(cache.buffer, (const char*)buffer+8, sizebytes-8);
 		cache.buffer_size = sizebytes-8;
 	}
-	buffer = cache.buffer;
-	sizebytes = cache.buffer_size;
-	if (!cache.png_ptr || cache.frame_index == 0) {
+	// The frames build on each other: going back means decoding from the first frame again
+	if (cache.png_ptr == NULL || (unsigned int)frame_index < cache.next_frame) {
 		DeleteCacheInternal(false);
-		if (!buffer || !BeginReading(buffer, sizebytes, outOfMemory)) {
-			s_pngLock.Unlock();
+		if (!BeginReading(outOfMemory)) {
+			DeleteCache();
 			return NULL;
 		}
-
+		if (cache.first_is_hidden) {
+			if (!ReadNextFrame(NULL))
+				return NULL;
+			memset(cache.p_image, 0, cache.size);
+		}
+	}
+	if ((unsigned int)frame_index >= cache.frame_count) {
+		DeleteCache();
+		return NULL;
 	}
 
-	void* exif = NULL;
-	unsigned int exif_size = 0;
-	bool read_two = cache.frame_index < cache.first;
-	void* pixels = ReadNextFrame(&exif, &exif_size);
-	if (pixels && read_two) {
-		free(pixels);
-		pixels = ReadNextFrame(&exif, &exif_size);
-	}
-	// On a decoding error ReadNextFrame has already freed the libpng structures that exif points into
+	unsigned char* pixels = new(std::nothrow) unsigned char[(size_t)cache.width * cache.height * cache.channels];
 	if (pixels == NULL) {
-		exif = NULL;
-		exif_size = 0;
+		DeleteCache();
+		outOfMemory = true;
+		return NULL;
 	}
-	
+	while (cache.next_frame <= (unsigned int)frame_index) {
+		if (!ReadNextFrame(cache.next_frame == (unsigned int)frame_index ? pixels : NULL)) {
+			delete[] pixels;
+			return NULL;
+		}
+		cache.canvas_is_empty = false;
+		cache.next_frame++;
+	}
+
 	width = cache.width;
 	height = cache.height;
 	nchannels = cache.channels;
@@ -374,6 +311,9 @@ void* PngReader::ReadImage(int& width,
 		cache.delay_den = 100;
 	frame_time = (int)(1000.0 * cache.delay_num / cache.delay_den);
 
+	png_bytep exif = NULL;
+	png_uint_32 exif_size = 0;
+	png_get_eXIf_1(cache.png_ptr, cache.info_ptr, &exif_size, &exif);
 	if (exif_size > 8 && exif_size < 65528 && exif != NULL) {
 		exif_chunk = malloc(exif_size + 10);
 		if (exif_chunk != NULL) {
@@ -386,7 +326,6 @@ void* PngReader::ReadImage(int& width,
 	if (!has_animation)
 		DeleteCache();
 
-	s_pngLock.Unlock();
 	return pixels;
 }
 
@@ -411,9 +350,7 @@ void PngReader::DeleteCacheInternal(bool free_buffer)
 }
 
 void PngReader::DeleteCache() {
-	s_pngLock.Lock();
 	DeleteCacheInternal(true);
-	s_pngLock.Unlock();
 }
 
 bool PngReader::MustUseLibpng(const void* bufferIn, size_t sizebytes) {
