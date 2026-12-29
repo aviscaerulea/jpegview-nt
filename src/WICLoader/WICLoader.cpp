@@ -2,8 +2,11 @@
 
 #include "stdafx.h"
 #include "MaxImageDef.h"
+#include <shlwapi.h>
+#include <new>
 
 #pragma comment(lib, "WindowsCodecs.lib")
+#pragma comment(lib, "shlwapi.lib")
 
 
 #define IFS(fn)                \
@@ -22,7 +25,8 @@
 }
 
 
-// forward declaration
+// forward declarations
+static IStream* CopyFileToStream(LPCWSTR fileName);
 static HRESULT CopyWICBitmapToBuffer(IWICBitmapSource *piBitmapSource, byte* pBuffer);
 
 typedef byte* Allocator(int sizeInBytes);
@@ -47,6 +51,13 @@ __declspec(dllexport) bool __stdcall WICPresent(void) {
 __declspec(dllexport) byte* __stdcall LoadImageWithWIC(LPCWSTR fileName, Allocator* allocator, Deallocator* deallocator,
 	unsigned int* width, unsigned int* height) {
 
+	// The JPEG XR decoder of Windows never releases its stream if a corrupt file has no frame.
+	// A decoder created from the file name would keep the file open until the process ends.
+	IStream *piStream = CopyFileToStream(fileName);
+	if (piStream == NULL) {
+		return NULL;
+	}
+
 	IWICImagingFactory *piImagingFactory = NULL;
 	IWICBitmapDecoder *piDecoder = NULL;
 	IWICBitmapFrameDecode *piBitmapFrame = NULL;
@@ -54,7 +65,7 @@ __declspec(dllexport) byte* __stdcall LoadImageWithWIC(LPCWSTR fileName, Allocat
 	HRESULT hr = S_OK;
 
 	IFS(CoCreateInstance(CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory, (LPVOID*) &piImagingFactory));
-	IFS(piImagingFactory->CreateDecoderFromFilename(fileName, NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &piDecoder));
+	IFS(piImagingFactory->CreateDecoderFromStream(piStream, NULL, WICDecodeMetadataCacheOnDemand, &piDecoder));
 	IFS(piDecoder->GetFrameCount(&frameCount));
 
 	byte* bitmapBuffer = NULL;
@@ -82,8 +93,31 @@ __declspec(dllexport) byte* __stdcall LoadImageWithWIC(LPCWSTR fileName, Allocat
 
 	RELEASE_INTERFACE(piDecoder);
 	RELEASE_INTERFACE(piImagingFactory);
+	RELEASE_INTERFACE(piStream);
 
 	return bitmapBuffer;
+}
+
+// Creates a memory stream with a copy of the file. Returns NULL if the file cannot be read or is too large
+static IStream* CopyFileToStream(LPCWSTR fileName) {
+	HANDLE file = CreateFileW(fileName, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+	if (file == INVALID_HANDLE_VALUE) {
+		return NULL;
+	}
+
+	IStream *piStream = NULL;
+	LARGE_INTEGER size;
+	if (GetFileSizeEx(file, &size) && size.QuadPart <= MAX_WIC_FILE_SIZE) {
+		byte* buffer = new(std::nothrow) byte[(size_t)size.QuadPart];
+		DWORD read = 0;
+		if (buffer != NULL && ReadFile(file, buffer, (DWORD)size.QuadPart, &read, NULL) && read == size.QuadPart) {
+			piStream = SHCreateMemStream(buffer, read);
+		}
+		delete[] buffer;
+	}
+	CloseHandle(file);
+
+	return piStream;
 }
 
 static HRESULT CopyWICBitmapToBuffer(IWICBitmapSource *piBitmapSource, byte* targetBuffer) {

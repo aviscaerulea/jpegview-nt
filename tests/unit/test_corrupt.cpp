@@ -68,6 +68,18 @@ TEST_CASE("寸法に対してデータの足りない TGA を、短時間で読�
 	}
 }
 
+TEST_CASE("フレームのない壊れた JPEG XR を読んだ後に、そのファイルを消せる") {
+	TempDir temp;
+	Loader loader;
+	Bytes jxr = ReadBytes(FixturePath(_T("lossless.jxr")));
+	// 画像データの長さを表す項目の型を、存在しない型にする
+	jxr[108] = 0x0d;
+	CString path = temp.Write(_T("broken.jxr"), jxr);
+	CHECK_FALSE(loader.Load(path).Image);
+	loader.Release(path);
+	CHECK_UNARY(::DeleteFile(path));
+}
+
 TEST_CASE("空のファイルと 1 バイトのファイルを読んでも異常終了しない") {
 	TempDir temp;
 	Loader loader;
