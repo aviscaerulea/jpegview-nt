@@ -32,6 +32,19 @@ static bool IsAlphaChannelValid(int width, int height, uint32* pImageData)
 	return pixel != 0;
 }
 
+// False after a read operation has hit the end of a truncated file
+static bool CanRead(FILE* pFile)
+{
+	return !feof(pFile) && !ferror(pFile);
+}
+
+// Converts a pixel with 5 bits per color to BGR with 8 bits per color
+static void Convert16bppTo24bpp(unsigned short pixel, uint8* pBGR)
+{
+	pBGR[0] = (pixel & 0x1f) << 3;
+	pBGR[1] = ((pixel >> 5) & 0x1f) << 3;
+	pBGR[2] = ((pixel >> 10) & 0x1f) << 3;
+}
 
 CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundColor, bool& bOutOfMemory) {
 
@@ -112,7 +125,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	}
 	
 	// Allocate memory which will hold our image data
-	byte* pImageData = new(std::nothrow) byte[numberOfBytesRequired];
+	byte* pImageData = new(std::nothrow) byte[numberOfBytesRequired]();
 	if (pImageData == NULL)
 	{
 		bOutOfMemory = true;
@@ -129,7 +142,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	}
 
 	// read the color map
-	byte palette[768];
+	byte palette[768] = { 0 };
 	if (isIndexed)
 	{  
 		fread(&palette, 768, 1, pFile);
@@ -140,12 +153,12 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	if(imageType == TGA_MONO)
 	{
 		// this is always 8 bpp (checked above)
-		for(int y = 0; y < height; y++)
+		for(int y = 0; y < height && CanRead(pFile); y++)
 		{
 			uint8* pLine = pImage;
 			for(int x = 0; x < width; x++)
 			{
-				byte grey;
+				byte grey = 0;
 				fread(&grey, sizeof(byte), 1, pFile);
 				*pLine++ = grey;
 				*pLine++ = grey;
@@ -156,12 +169,12 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	}
 	else if(imageType == TGA_INDEXED)
 	{
-		for(int y = 0; y < height; y++)
+		for(int y = 0; y < height && CanRead(pFile); y++)
 		{
 			uint8* pLine = pImage;
 			for(int x = 0; x < width; x++)
 			{
-				byte index;
+				byte index = 0;
 				fread(&index, sizeof(byte), 1, pFile);
 				*pLine++ = palette[index*3];
 				*pLine++ = palette[index*3 + 1];
@@ -181,7 +194,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 			stride = channels * width;
 
 			// Load in all the pixel data line by line
-			for(int y = 0; y < height; y++)
+			for(int y = 0; y < height && CanRead(pFile); y++)
 			{
 				fread(pImage, stride, 1, pFile);
 				pImage += targetStride;
@@ -191,7 +204,6 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 		else if(bits == 16 || bits == 15)
 		{
 			unsigned short pixel = 0;
-			int r=0, g=0, b=0;
 
 			// Since we convert 16-bit images to 24 bit, we hardcode the channels to 3.
 			// We then calculate the stride and allocate memory for the pixels.
@@ -199,7 +211,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 			stride = channels * width;
 
 			// Load in all the pixel data pixel by pixel
-			for(int y = 0; y < height; y++)
+			for(int y = 0; y < height && CanRead(pFile); y++)
 			{
 				uint8* pLine = pImage;
 				for(int i = 0; i < width; i++)
@@ -207,18 +219,8 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 					// Read in the current pixel
 					fread(&pixel, sizeof(unsigned short), 1, pFile);
 				
-					// To convert a 16-bit pixel into an R, G, B, we need to
-					// do some masking and such to isolate each color value.
-					// 0x1f = 11111 in binary, so since 5 bits are reserved in
-					// each unsigned short for the R, G and B, we bit shift and mask
-					// to find each value.  We then bit shift up by 3 to get the full color.
-					b = (pixel & 0x1f) << 3;
-					g = ((pixel >> 5) & 0x1f) << 3;
-					r = ((pixel >> 10) & 0x1f) << 3;
-				
-					*pLine++ = b;
-					*pLine++ = g;
-					*pLine++ = r;
+					Convert16bppTo24bpp(pixel, pLine);
+					pLine += 3;
 				}
 				pImage += targetStride;
 			}
@@ -247,17 +249,17 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 		// Create some variables to hold the rleID, current colors read, channels, & stride.
 		byte rleID = 0;
 		int colorsRead = 0;
-		channels = bits / 8;
+		channels = (bits + 7) / 8;
 		int x = 0;
 		int padding = targetStride - targetChannels * width;
 
-		uint8 colors[4];
+		uint8 colors[4] = { 0 };
 		byte* pColors = (byte*)colors;
 		byte* pImage = pImageData;
 
 		// Load in all the pixel data
 		int numPixels = width*height;
-		while(i < numPixels)
+		while(i < numPixels && CanRead(pFile))
 		{
 			// Read in the current color count + 1
 			fread(&rleID, sizeof(byte), 1, pFile);
@@ -282,7 +284,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 			}
 
 			// Go through and read all the unique colors found
-			while(rleID && i < numPixels)
+			while(rleID && i < numPixels && CanRead(pFile))
 			{
 				if (!useSameColor)
 				{
@@ -309,10 +311,12 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 							pImage[colorsRead + 1] = pColors[0];
 							pImage[colorsRead + 2] = pColors[0];
 						}
-					} else {
+					} else if (bits == 24) {
 						pImage[colorsRead + 0] = pColors[0];
 						pImage[colorsRead + 1] = pColors[1];
 						pImage[colorsRead + 2] = pColors[2];
+					} else {
+						Convert16bppTo24bpp(*(unsigned short*)pColors, pImage + colorsRead);
 					}
 
 					// do padding target lines when 24 bpp
