@@ -70,9 +70,9 @@ CSize GetImageRect(int nWidth, int nHeight, int nScreenWidth, int nScreenHeight,
 }
 
 CString SystemTimeToString(const SYSTEMTIME &time) {
-	TCHAR sBufferDate[64];
-	TCHAR sBufferDay[8];
-	TCHAR sBufferTime[64];
+	TCHAR sBufferDate[64] = _T("");
+	TCHAR sBufferDay[8] = _T("");
+	TCHAR sBufferTime[64] = _T("");
 	::GetDateFormat(LOCALE_USER_DEFAULT, 0, &time, _T("ddd"), sBufferDay, 8);
 	::GetDateFormat(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &time, NULL, sBufferDate, 64);
 	::GetTimeFormat(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &time, NULL, sBufferTime, 64);

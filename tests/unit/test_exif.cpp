@@ -139,3 +139,11 @@ TEST_CASE("ストリームの途中で切れた JPEG のコメントと EXIF を
 	Bytes exif = { 0xff, 0xd8, 0xff, 0xe1, 0x10, 0, 'E', 'x', 'i', 'f', 0, 0, 'I', 'I' };
 	CHECK(Helpers::FindEXIFBlock(exif.data(), (int)exif.size()) == nullptr);
 }
+
+TEST_CASE("不正な撮影日時は、空の文字列にする") {
+	SYSTEMTIME valid = { 2026, 11, 0, 22, 9, 59, 1, 0 };
+	CHECK_FALSE(Helpers::SystemTimeToString(valid).Trim().IsEmpty());
+	SYSTEMTIME invalid = { 2020, 0, 0, 0, 25, 61, 61, 0 };
+	CString text = Helpers::SystemTimeToString(invalid);
+	CHECK(ToUtf8(text.Trim()) == "");
+}
