@@ -74,7 +74,7 @@ void CDirectoryWatcher::SetCurrentFile(LPCTSTR fileName)
 	::LeaveCriticalSection(&m_lock);
 }
 
-void CDirectoryWatcher::SetCurrentDirectory(LPCTSTR directoryName)
+void CDirectoryWatcher::SetCurrentDirectory(LPCTSTR directoryName, bool bRestart)
 {
 	TCHAR fullName[MAX_PATH]{ 0 };
 	CString sDirectory(directoryName);
@@ -90,7 +90,7 @@ void CDirectoryWatcher::SetCurrentDirectory(LPCTSTR directoryName)
 
 	::LeaveCriticalSection(&m_lock);
 
-	if (bChanged) {
+	if (bChanged || bRestart) {
 		::SetEvent(m_newDirectoryEvent);
 	}
 }

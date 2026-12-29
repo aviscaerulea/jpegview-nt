@@ -9,7 +9,8 @@ public:
 	virtual ~CDirectoryWatcher(void);
 
 	void SetCurrentFile(LPCTSTR fileName);
-	void SetCurrentDirectory(LPCTSTR directoryName);
+	// bRestart forces watching the directory anew even if its name has not changed (it may have been deleted and created again)
+	void SetCurrentDirectory(LPCTSTR directoryName, bool bRestart = false);
 
 	// Kindly terminates the thread by setting the m_terminateEvent
 	void Terminate();

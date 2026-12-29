@@ -58,3 +58,29 @@ TEST_CASE("ドライブ直下を、カレントフォルダーによらず監視
 	CHECK_FALSE(notifiedByDrive);
 	CHECK_UNARY(notifiedByFolder);
 }
+
+TEST_CASE("作り直したフォルダーを、指定すると監視し直す") {
+	TempDir temp;
+	const CString sub = temp.Path(_T("sub"));
+	const CString folder = temp.Path(_T("sub\\"));
+	REQUIRE(::CreateDirectory(sub, NULL));
+	HWND window = CreateNotifyWindow();
+	REQUIRE(window != NULL);
+	bool notifiedBefore = false, removed = false, created = false, notifiedAfter = false;
+	{
+		CDirectoryWatcher watcher(window);
+		watcher.SetCurrentDirectory(sub);
+		notifiedBefore = NotifiesAddedFile(window, folder);
+		removed = ::RemoveDirectory(sub) != 0;
+		::Sleep(2000);
+		created = ::CreateDirectory(sub, NULL) != 0;
+		watcher.SetCurrentDirectory(sub, true);
+		notifiedAfter = NotifiesAddedFile(window, folder);
+	}
+	::RemoveDirectory(sub);
+	::DestroyWindow(window);
+	CHECK_UNARY(notifiedBefore);
+	CHECK_UNARY(removed);
+	CHECK_UNARY(created);
+	CHECK_UNARY(notifiedAfter);
+}

@@ -2151,6 +2151,14 @@ bool CMainDlg::OpenFileWithDialog(bool bFullScreen, bool bAfterStartup) {
 	return false;
 }
 
+// Starts watching the folder of m_sStartupFile
+void CMainDlg::WatchStartupFolder() {
+	int nPos = m_sStartupFile.ReverseFind(_T('\\'));
+	if (nPos > 0) {
+		m_pDirectoryWatcher->SetCurrentDirectory(m_sStartupFile.Left(nPos), true);
+	}
+}
+
 void CMainDlg::OpenFile(LPCTSTR sFileName, bool bAfterStartup) {
 	StopMovieMode();
 	StopAnimation();
@@ -2159,6 +2167,7 @@ void CMainDlg::OpenFile(LPCTSTR sFileName, bool bAfterStartup) {
 	bool oOldAscending = m_pFileList->IsSortedAscending();
 	delete m_pFileList;
 	m_sStartupFile = sFileName;
+	WatchStartupFolder();
 	m_pFileList = new CFileList(m_sStartupFile, eOldSorting, oOldAscending, CSettingsProvider::This().WrapAroundFolder());
 	// free current image and all read ahead images
 	InitParametersForNewImage();
