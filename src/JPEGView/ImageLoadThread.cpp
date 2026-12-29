@@ -297,127 +297,134 @@ void CImageLoadThread::ProcessRequest(CRequestBase& request) {
 
 	CRequest& rq = (CRequest&)request;
 	double dStartTime = Helpers::GetExactTickCount(); 
-	// Get image format and read the image
-	switch (GetImageFormat(rq.FileName)) {
-		case IF_JPEG :
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadJPEGRequest(&rq);
-			break;
-		case IF_WindowsBMP :
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadBMPRequest(&rq);
-			break;
-		case IF_TGA :
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadTGARequest(&rq);
-			break;
-		case IF_WEBP:
-			DeleteCachedGDIBitmap();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadWEBPRequest(&rq);
-			break;
-		case IF_PNG:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadPNGRequest(&rq);
-			break;
+	try {
+		// Get image format and read the image
+		switch (GetImageFormat(rq.FileName)) {
+			case IF_JPEG :
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadJPEGRequest(&rq);
+				break;
+			case IF_WindowsBMP :
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadBMPRequest(&rq);
+				break;
+			case IF_TGA :
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadTGARequest(&rq);
+				break;
+			case IF_WEBP:
+				DeleteCachedGDIBitmap();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadWEBPRequest(&rq);
+				break;
+			case IF_PNG:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadPNGRequest(&rq);
+				break;
 #ifndef WINXP
-		case IF_JXL:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadJXLRequest(&rq);
-			break;
-		case IF_AVIF:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			ProcessReadAVIFRequest(&rq);
-			break;
-		case IF_HEIF:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadHEIFRequest(&rq);
-			break;
-		case IF_PSD:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadPSDRequest(&rq);
-			break;
-		case IF_CameraRAW:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadRAWRequest(&rq);
-			break;
-		case IF_SVG:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadSVGRequest(&rq);
-			break;
+			case IF_JXL:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadJXLRequest(&rq);
+				break;
+			case IF_AVIF:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				ProcessReadAVIFRequest(&rq);
+				break;
+			case IF_HEIF:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadHEIFRequest(&rq);
+				break;
+			case IF_PSD:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadPSDRequest(&rq);
+				break;
+			case IF_CameraRAW:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadRAWRequest(&rq);
+				break;
+			case IF_SVG:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadSVGRequest(&rq);
+				break;
 #endif
-		case IF_QOI:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadQOIRequest(&rq);
-			break;
-		case IF_WIC:
-			DeleteCachedGDIBitmap();
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadWICRequest(&rq);
-			break;
-		default:
-			// try with GDI+
-			DeleteCachedWebpDecoder();
-			DeleteCachedPngDecoder();
-			DeleteCachedJxlDecoder();
-			DeleteCachedAvifDecoder();
-			ProcessReadGDIPlusRequest(&rq);
-			break;
-	}
-	// then process the image if read was successful
-	if (rq.Image != NULL) {
-		rq.Image->SetLoadTickCount(Helpers::GetExactTickCount() - dStartTime); 
-		if (!ProcessImageAfterLoad(&rq)) {
-			delete rq.Image;
-			rq.Image = NULL;
-			rq.OutOfMemory = true;
+			case IF_QOI:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadQOIRequest(&rq);
+				break;
+			case IF_WIC:
+				DeleteCachedGDIBitmap();
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadWICRequest(&rq);
+				break;
+			default:
+				// try with GDI+
+				DeleteCachedWebpDecoder();
+				DeleteCachedPngDecoder();
+				DeleteCachedJxlDecoder();
+				DeleteCachedAvifDecoder();
+				ProcessReadGDIPlusRequest(&rq);
+				break;
 		}
+		// then process the image if read was successful
+		if (rq.Image != NULL) {
+			rq.Image->SetLoadTickCount(Helpers::GetExactTickCount() - dStartTime); 
+			if (!ProcessImageAfterLoad(&rq)) {
+				delete rq.Image;
+				rq.Image = NULL;
+				rq.OutOfMemory = true;
+			}
+		}
+	} catch (...) {
+		delete rq.Image;
+		rq.Image = NULL;
+		rq.ExceptionError = true;
+		DeleteCachedGDIBitmap();
 	}
 }
 
