@@ -93,3 +93,47 @@ TEST_CASE("壊れた画像を読んでも異常終了せず、続けて正常な
 		CHECK_UNARY(result.Image != nullptr);
 	}
 }
+
+// ビッグエンディアンの整数の追加
+static void PutBig(Bytes& data, unsigned int value, int size) {
+	for (int i = size - 1; i >= 0; i--) {
+		data.push_back((unsigned char)(value >> (8 * i)));
+	}
+}
+
+// PSD の画像リソースのブロック。length はブロックに書く長さで、奇数の長さのデータは 1 バイト詰める
+static Bytes ResourceBlock(unsigned short id, unsigned int length, const Bytes& data = Bytes()) {
+	Bytes block = { '8', 'B', 'I', 'M' };
+	PutBig(block, id, 2);
+	PutBig(block, 0, 2);
+	PutBig(block, length, 4);
+	block.insert(block.end(), data.begin(), data.end());
+	if (data.size() % 2 != 0) {
+		block.push_back(0);
+	}
+	return block;
+}
+
+// rle.psd の画像リソースの先頭へのブロックの挿入。オフセット 30 の 4 バイトがリソース全体の長さ
+static Bytes InsertResources(const Bytes& blocks) {
+	Bytes psd = ReadBytes(FixturePath(_T("rle.psd")));
+	unsigned int size = psd[30] << 24 | psd[31] << 16 | psd[32] << 8 | psd[33];
+	Bytes length;
+	PutBig(length, size + (unsigned int)blocks.size(), 4);
+	std::copy(length.begin(), length.end(), psd.begin() + 30);
+	psd.insert(psd.begin() + 34, blocks.begin(), blocks.end());
+	return psd;
+}
+
+TEST_CASE("リソース長の壊れた PSD を、短時間で読み終える") {
+	TempDir temp;
+	Loader loader;
+	// 長さを符号付きの移動量とみなすと、同じブロックの先頭へ戻る
+	Bytes psd = InsertResources(ResourceBlock(0x03ed, 0xfffffff4));
+	LoadResult result = loader.Load(temp.Write(_T("length.psd"), psd));
+	REQUIRE(result.Image);
+	CheckQuadrants(*result.Image, 0, 1.0, 0);
+	// 深度を 16 にすると、埋め込みサムネイルを探す経路に入る
+	psd[23] = 16;
+	CHECK_FALSE(loader.Load(temp.Write(_T("thumb.psd"), psd)).Image);
+}

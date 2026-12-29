@@ -211,6 +211,9 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory)
 
 			// Resource size
 			unsigned int nResourceSize = ReadUIntFromFile(hFile);
+			if (nResourceSize > MAX_PSD_FILE_SIZE) {
+				break;
+			}
 
 			// Parse image resources
 			switch (nResourceID) {
@@ -480,6 +483,9 @@ CJPEGImage* PsdReader::ReadThumb(LPCTSTR strFileName, bool& bOutOfMemory)
 
 			// Resource size
 			unsigned int nResourceSize = ReadUIntFromFile(hFile);
+			if (nResourceSize > MAX_PSD_FILE_SIZE) {
+				break;
+			}
 
 			// Parse image resources
 			switch (nResourceID) {
