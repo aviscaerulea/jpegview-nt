@@ -55,3 +55,59 @@ TEST_CASE("書き込めない場所への保存は失敗を返す") {
 		CHECK_FALSE(CSaveImage::SaveImage(temp.Path(name), original.Image.get(), NO_PROCESSING, PFLAG_None, true, false, false));
 	}
 }
+
+TEST_CASE("圧縮に失敗したら、既存のファイルを残して失敗を返す") {
+	// WebP の上限は 16383 画素
+	Bytes tga = { 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10, 0x40, 0x10, 0x00, 0x18, 0x20 };
+	tga.resize(tga.size() + 16400 * 16 * 3);
+	TempDir temp;
+	Loader loader;
+	LoadResult original = loader.Load(temp.Write(_T("wide.tga"), tga));
+	REQUIRE(original.Image);
+	const Bytes content = { 1, 2, 3 };
+	CString path = temp.Write(_T("saved.webp"), content);
+	CHECK_FALSE(CSaveImage::SaveImage(path, original.Image.get(), NO_PROCESSING, PFLAG_None, true, false, false));
+	CHECK(ReadBytes(path) == content);
+}
+
+TEST_CASE("書き込みに失敗したら、既存のファイルを残して失敗を返す") {
+	TempDir temp;
+	Loader loader;
+	LoadResult original = loader.Load(FixturePath(_T("rgb.png")));
+	REQUIRE(original.Image);
+	const Bytes content = { 1, 2, 3 };
+	for (LPCTSTR name : { _T("saved.jpg"), _T("saved.webp"), _T("saved.qoi"), _T("saved.png") }) {
+		CAPTURE(ToUtf8(name));
+		CString path = temp.Write(name, content);
+		// 先頭の 1 バイトのロックで、ファイルを開けても書き込めない状態にする
+		HANDLE file = ::CreateFile(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+		REQUIRE(file != INVALID_HANDLE_VALUE);
+		REQUIRE(::LockFile(file, 0, 0, 1, 0));
+		CHECK_FALSE(CSaveImage::SaveImage(path, original.Image.get(), NO_PROCESSING, PFLAG_None, true, false, false));
+		::UnlockFile(file, 0, 0, 1, 0);
+		::CloseHandle(file);
+		CHECK(ReadBytes(path) == content);
+	}
+	CFindFile find;
+	CHECK_FALSE(find.FindFile(temp.Path(_T("jpv*.tmp"))));
+}
+
+TEST_CASE("同じ名前へ 2 回保存しても、上書きできる") {
+	TempDir temp;
+	Loader loader;
+	LoadResult original = loader.Load(FixturePath(_T("rgb.png")));
+	REQUIRE(original.Image);
+	for (LPCTSTR name : { _T("saved.jpg"), _T("saved.webp"), _T("saved.qoi"), _T("saved.png") }) {
+		CAPTURE(ToUtf8(name));
+		CString path = temp.Path(name);
+		for (int i = 0; i < 2; i++) {
+			CHECK(CSaveImage::SaveImage(path, original.Image.get(), NO_PROCESSING, PFLAG_None, true, false, false));
+		}
+		loader.Release(path);
+		LoadResult saved = loader.Load(path);
+		CHECK_UNARY(saved.Image != nullptr);
+		if (saved.Image) {
+			CheckQuadrants(*saved.Image);
+		}
+	}
+}

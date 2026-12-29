@@ -134,6 +134,16 @@ static int GetJFIFBlockLength(unsigned char* pJPEGStream) {
 	return nJFIFLength;
 }
 
+// Writes the data to a new file, returns false if not everything could be written
+static bool WriteFileContent(LPCTSTR sFileName, const void* pData, size_t nSize) {
+	FILE* fptr = _tfopen(sFileName, _T("wb"));
+	if (fptr == NULL) {
+		return false;
+	}
+	bool bWritten = fwrite(pData, 1, nSize, fptr) == nSize;
+	return fclose(fptr) == 0 && bWritten;
+}
+
 // Returns the compressed JPEG stream that must be freed by the caller. NULL in case of error.
 static void* CompressAndSave(LPCTSTR sFileName, CJPEGImage * pImage, 
 							 void* pData, int nWidth, int nHeight, int nQuality, int& nJPEGStreamLen, 
@@ -144,12 +154,6 @@ static void* CompressAndSave(LPCTSTR sFileName, CJPEGImage * pImage,
 	unsigned char* pTargetStream = (unsigned char*) TurboJpeg::Compress(pData, nWidth, nHeight, 
 		nJPEGStreamLen, bOutOfMemory, nQuality);
 	if (pTargetStream == NULL) {
-		return NULL;
-	}
-
-	FILE *fptr = _tfopen(sFileName, _T("wb"));
-	if (fptr == NULL) {
-		TurboJpeg::Free(pTargetStream);
 		return NULL;
 	}
 
@@ -212,13 +216,8 @@ static void* CompressAndSave(LPCTSTR sFileName, CJPEGImage * pImage,
 		}
 	}
 
-	bool bSuccess = fwrite(pTargetStream, 1, nJPEGStreamLen, fptr) == nJPEGStreamLen;
-	fclose(fptr);
-
-	// delete partial file if no success
-	if (!bSuccess) {
+	if (!WriteFileContent(sFileName, pTargetStream, nJPEGStreamLen)) {
 		if (tjFreeNeeded) TurboJpeg::Free(pTargetStream); else delete[] pTargetStream;
-		_tunlink(sFileName);
 		return NULL;
 	}
 
@@ -228,60 +227,33 @@ static void* CompressAndSave(LPCTSTR sFileName, CJPEGImage * pImage,
 
 // pData must point to 24 bit BGR DIB
 static bool SaveWebP(LPCTSTR sFileName, void* pData, int nWidth, int nHeight, bool bUseLosslessWEBP) {
-	FILE *fptr = _tfopen(sFileName, _T("wb"));
-	if (fptr == NULL) {
-		return false;
-	}
-
 	bool bSuccess = false;
 	try {
-		uint8* pOutput;
-		size_t nSize;
+		size_t nSize = 0;
 		int nQuality = CSettingsProvider::This().WEBPSaveQuality();
-		pOutput = (uint8*)WebpReaderWriter::Compress((uint8*)pData, nWidth, nHeight, nSize, nQuality, bUseLosslessWEBP);
-		bSuccess = fwrite(pOutput, 1, nSize, fptr) == nSize;
-		fclose(fptr);
-		WebpReaderWriter::FreeMemory(pOutput);
-	} catch(...) {
-		fclose(fptr);
+		uint8* pOutput = (uint8*)WebpReaderWriter::Compress((uint8*)pData, nWidth, nHeight, nSize, nQuality, bUseLosslessWEBP);
+		if (pOutput != NULL) {
+			bSuccess = nSize > 0 && WriteFileContent(sFileName, pOutput, nSize);
+			WebpReaderWriter::FreeMemory(pOutput);
+		}
+	} catch (...) {
 	}
-
-	// delete partial file if no success
-	if (!bSuccess) {
-		_tunlink(sFileName);
-		return false;
-	}
-
-	return true;
+	return bSuccess;
 }
 
 // pData must point to 24 bit BGR DIB
 static bool SaveQOI(LPCTSTR sFileName, void* pData, int nWidth, int nHeight) {
-	FILE* fptr = _tfopen(sFileName, _T("wb"));
-	if (fptr == NULL) {
-		return false;
-	}
-
 	bool bSuccess = false;
 	try {
-		uint8* pOutput;
-		int nSize;
-		pOutput = (uint8*)QoiReaderWriter::Compress((uint8*)pData, nWidth, nHeight, nSize);
-		bSuccess = fwrite(pOutput, 1, nSize, fptr) == nSize;
-		fclose(fptr);
-		QoiReaderWriter::FreeMemory(pOutput);
+		int nSize = 0;
+		uint8* pOutput = (uint8*)QoiReaderWriter::Compress((uint8*)pData, nWidth, nHeight, nSize);
+		if (pOutput != NULL) {
+			bSuccess = nSize > 0 && WriteFileContent(sFileName, pOutput, nSize);
+			QoiReaderWriter::FreeMemory(pOutput);
+		}
+	} catch (...) {
 	}
-	catch (...) {
-		fclose(fptr);
-	}
-
-	// delete partial file if no success
-	if (!bSuccess) {
-		_tunlink(sFileName);
-		return false;
-	}
-
-	return true;
+	return bSuccess;
 }
 
 // Copied from MS sample
@@ -350,6 +322,26 @@ static bool SaveGDIPlus(LPCTSTR sFileName, EImageFormat eFileFormat, void* pData
 // CSaveImage
 //////////////////////////////////////////////////////////////////////////////////////////////
 
+// Gets the name of a not yet existing file in the folder of the given file
+static CString GetTempFileNameInSameFolder(LPCTSTR sFileName) {
+	CString sFolder(sFileName);
+	sFolder = sFolder.Left(max(sFolder.ReverseFind(_T('\\')), sFolder.ReverseFind(_T('/'))) + 1);
+	CString sTempName;
+	int nIndex = 0;
+	do {
+		sTempName.Format(_T("%sjpv%d.tmp"), (LPCTSTR)sFolder, nIndex++);
+	} while (::GetFileAttributes(sTempName) != INVALID_FILE_ATTRIBUTES);
+	return sTempName;
+}
+
+// Moves the temporary file to its final name, replacing an existing file
+static bool ReplaceWithTempFile(LPCTSTR sFileName, LPCTSTR sTempName) {
+	if (::GetFileAttributes(sFileName) == INVALID_FILE_ATTRIBUTES) {
+		return ::MoveFile(sTempName, sFileName) != 0;
+	}
+	return ::ReplaceFile(sFileName, sTempName, NULL, REPLACEFILE_IGNORE_MERGE_ERRORS, NULL, NULL) != 0;
+}
+
 bool CSaveImage::SaveImage(LPCTSTR sFileName, CJPEGImage * pImage, const CImageProcessingParams& procParams,
 			 EProcessingFlags eFlags, bool bFullSize, bool bUseLosslessWEBP, bool bCreateParameterDBEntry) {
 	pImage->EnableDimming(false);
@@ -376,13 +368,14 @@ bool CSaveImage::SaveImage(LPCTSTR sFileName, CJPEGImage * pImage, const CImageP
 	CBasicProcessing::Convert32bppTo24bppDIB(imageSize.cx, imageSize.cy, pDIB24bpp, pDIB32bpp, false);
 
 	EImageFormat eFileFormat = Helpers::GetImageFormat(sFileName);
+	CString sTempName = GetTempFileNameInSameFolder(sFileName);
 	bool bSuccess = false;
 	__int64 nPixelHash = 0;
 	if (eFileFormat == IF_JPEG || eFileFormat == IF_JPEG_Embedded) {
 		// Save JPEG not over GDI+ - we want to keep the meta-data if there is meta-data
 		int nJPEGStreamLen;
 		bool tjFreeNeeded;
-		void* pCompressedJPEG = CompressAndSave(sFileName, pImage, pDIB24bpp, imageSize.cx, imageSize.cy, 
+		void* pCompressedJPEG = CompressAndSave(sTempName, pImage, pDIB24bpp, imageSize.cx, imageSize.cy, 
 			CSettingsProvider::This().JPEGSaveQuality(), nJPEGStreamLen, tjFreeNeeded, true, !bFullSize);
 		bSuccess = pCompressedJPEG != NULL;
 		if (bSuccess) {
@@ -395,17 +388,22 @@ bool CSaveImage::SaveImage(LPCTSTR sFileName, CJPEGImage * pImage, const CImageP
 		}
 	} else {
 		if (eFileFormat == IF_WEBP) {
-			bSuccess = SaveWebP(sFileName, pDIB24bpp, imageSize.cx, imageSize.cy, bUseLosslessWEBP);
+			bSuccess = SaveWebP(sTempName, pDIB24bpp, imageSize.cx, imageSize.cy, bUseLosslessWEBP);
 		} else if (eFileFormat == IF_QOI) {
-			bSuccess = SaveQOI(sFileName, pDIB24bpp, imageSize.cx, imageSize.cy);
+			bSuccess = SaveQOI(sTempName, pDIB24bpp, imageSize.cx, imageSize.cy);
 		} else {
-			bSuccess = SaveGDIPlus(sFileName, eFileFormat, pDIB24bpp, imageSize.cx, imageSize.cy);
+			bSuccess = SaveGDIPlus(sTempName, eFileFormat, pDIB24bpp, imageSize.cx, imageSize.cy);
 		}
 		if (bSuccess) {
 			CJPEGImage tempImage(imageSize.cx, imageSize.cy, pDIB32bpp, NULL, 4, 0, IF_Unknown, false, 0, 1, 0);
 			nPixelHash = tempImage.GetUncompressedPixelHash();
 			tempImage.DetachOriginalPixels();
 		}
+	}
+
+	bSuccess = bSuccess && ReplaceWithTempFile(sFileName, sTempName);
+	if (!bSuccess) {
+		::DeleteFile(sTempName);
 	}
 
 	delete[] pDIB24bpp;
