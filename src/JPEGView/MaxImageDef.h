@@ -63,3 +63,6 @@ const unsigned int MAX_IMAGE_PIXELS = 1024 * 1024 * 100;
 // unbounding (>65535) this causes crashes if HighQualityResampling=true
 // but if it's false, some images load (so far png tested was corrupted)
 const unsigned int MAX_IMAGE_DIMENSION = 65535;
+
+// Maximum nesting depth of the elements in a SVG file
+const int MAX_SVG_ELEMENT_DEPTH = 256;

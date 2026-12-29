@@ -200,3 +200,42 @@ TEST_CASE("サムネイルを複数持つ PSD を読み返しても、メモリ�
 	}
 	CHECK(PrivateUsage() < before + 32 * 1024 * 1024);
 }
+
+// 本文を svg 要素で囲んだ SVG
+static Bytes Svg(const std::string& body, const std::string& prolog = "") {
+	std::string svg = prolog + "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\">" + body + "</svg>";
+	return Bytes(svg.begin(), svg.end());
+}
+
+static std::string Repeat(const std::string& text, int count) {
+	std::string result;
+	for (int i = 0; i < count; i++) {
+		result += text;
+	}
+	return result;
+}
+
+TEST_CASE("要素を深く入れ子にした SVG は、読まない") {
+	TempDir temp;
+	Loader loader;
+	Bytes svg = Svg(Repeat("<g>", 100000) + Repeat("</g>", 100000));
+	CHECK_FALSE(loader.Load(temp.Write(_T("deep.svg"), svg)).Image);
+}
+
+TEST_CASE("入れ子の浅い SVG は、要素の数や要素に見える文字列によらず読める") {
+	const std::string tags = Repeat("<g>", 1000);
+	struct { LPCTSTR Name; Bytes Data; } cases[] = {
+		{ _T("nested.svg"), Svg(Repeat("<g>", 200) + Repeat("</g>", 200)) },
+		{ _T("siblings.svg"), Svg(Repeat("<g></g>", 1000)) },
+		{ _T("comment.svg"), Svg("<!--" + tags + "-->") },
+		{ _T("cdata.svg"), Svg("<style><![CDATA[" + tags + "]]></style>") },
+		{ _T("doctype.svg"), Svg("", "<!DOCTYPE svg [ <!-- " + tags + " --> ]>") },
+		{ _T("attribute.svg"), Svg("<g id=\"" + tags + "\"></g>") },
+	};
+	TempDir temp;
+	Loader loader;
+	for (const auto& c : cases) {
+		CAPTURE(ToUtf8(c.Name));
+		CHECK_UNARY(loader.Load(temp.Write(c.Name, c.Data)).Image != nullptr);
+	}
+}

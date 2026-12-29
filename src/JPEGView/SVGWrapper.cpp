@@ -7,6 +7,7 @@
 #include <shlobj.h>
 #include <lunasvg.h>
 #include <zlib.h>
+#include <string_view>
 
 // SVGZ (gzip 圧縮 SVG) を展開
 // 展開後のサイズは非圧縮 SVG と同じ MAX_SVG_FILE_SIZE を上限とし、超えた場合と gzip が不正な場合は NULL を返す
@@ -159,6 +160,67 @@ static bool RegisterFallbackFonts() {
 	return true;
 }
 
+// 要素の入れ子が MAX_SVG_ELEMENT_DEPTH を超えるかの判定
+static bool ExceedsElementDepth(std::string_view svg) {
+	int depth = 0;
+	size_t pos = 0;
+	while ((pos = svg.find('<', pos)) != std::string_view::npos) {
+		std::string_view rest = svg.substr(pos);
+		std::string_view terminator;
+		if (rest.substr(0, 2) == "<?") {
+			terminator = "?>";
+		} else if (rest.substr(0, 4) == "<!--") {
+			terminator = "-->";
+		} else if (rest.substr(0, 9) == "<![CDATA[") {
+			terminator = "]]>";
+		}
+		if (!terminator.empty()) {
+			pos = svg.find(terminator, pos);
+			if (pos == std::string_view::npos) {
+				return false;
+			}
+			pos += terminator.size();
+			continue;
+		}
+
+		bool isDeclaration = rest.substr(0, 2) == "<!";
+		bool isEndTag = rest.substr(0, 2) == "</";
+		int brackets = 0;
+		char quote = 0;
+		size_t end = pos + 1;
+		for (; end < svg.size(); end++) {
+			char c = svg[end];
+			if (isDeclaration) {
+				if (c == '[') {
+					brackets++;
+				} else if (c == ']') {
+					brackets--;
+				} else if (c == '>' && brackets == 0) {
+					break;
+				}
+			} else if (quote != 0) {
+				if (c == quote) {
+					quote = 0;
+				}
+			} else if (c == '"' || c == '\'') {
+				quote = c;
+			} else if (c == '>') {
+				break;
+			}
+		}
+		if (end == svg.size()) {
+			return false;
+		}
+		if (isEndTag) {
+			depth--;
+		} else if (!isDeclaration && svg[end - 1] != '/' && ++depth > MAX_SVG_ELEMENT_DEPTH) {
+			return true;
+		}
+		pos = end + 1;
+	}
+	return false;
+}
+
 void* SvgReader::ReadImage(int& width, int& height, int& bpp,
 	bool& outOfMemory, void* buffer, int sizebytes)
 {
@@ -185,6 +247,11 @@ void* SvgReader::ReadImage(int& width, int& height, int& bpp,
 	}
 
 	DisableImageElements(svgData, svgSize);
+
+	if (ExceedsElementDepth(std::string_view(svgData, svgSize))) {
+		delete[] decompressedData;
+		return NULL;
+	}
 
 	// SVG パース
 	auto document = lunasvg::Document::loadFromData(svgData, svgSize);
