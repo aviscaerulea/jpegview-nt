@@ -194,6 +194,11 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPTSTR lp
 
 	srand(::GetTickCount());
 
+	// a missing decoder DLL makes loading fail instead of showing a system error dialog
+	::SetErrorMode(SEM_FAILCRITICALERRORS);
+	// never load DLLs from the current directory, which may be the folder of the opened image
+	::SetDllDirectory(_T(""));
+
 	// this resolves ATL window thunking problem when Microsoft Layer for Unicode (MSLU) is used
 	::DefWindowProc(NULL, 0, 0, 0L);
 
