@@ -860,11 +860,12 @@ bool CFileList::TryReadingSlideShowList(const CString & sSlideShowFile) {
 	}
 	// Try to detect if this is a UTF16 Unicode text file or a ANSI or UTF-8 coded file
 	const int NUMPROBE = 64;
-	uint8 buff[NUMPROBE];
+	uint8 buff[NUMPROBE + 1];
 	bool bUnicode;
 	bool bUTF8Marker = false;
 	int nSeekPos = 0;
 	int nRealProbe = (int)fread(buff, 1, NUMPROBE, fptr);
+	buff[nRealProbe] = 0;
 	if (nRealProbe < 16) {
 		// file is too short for a good guess
 		bUnicode = false;
@@ -897,7 +898,8 @@ bool CFileList::TryReadingSlideShowList(const CString & sSlideShowFile) {
 		if ((fptr = _tfopen(sSlideShowFile,_T("r, ccs=UTF-8"))) == NULL) {
 			return false;
 		}
-		nSeekPos = bIsUTF8EncodedXML ? max(0, (int)(strchr((char*)buff, '<') - (char*)buff)) : 3;
+		const char* pXMLStart = bIsUTF8EncodedXML ? strchr((char*)buff, '<') : NULL;
+		nSeekPos = (pXMLStart != NULL) ? (int)(pXMLStart - (char*)buff) : (bUTF8Marker ? 3 : 0);
 		bUnicode = true;
 	}
 
@@ -919,7 +921,7 @@ bool CFileList::TryReadingSlideShowList(const CString & sSlideShowFile) {
 		if (bUnicode) {
 			wchar_t* pRunning = wideFileBuff;
 			bool bIsNull = false;
-			while (*pRunning != L'\n' && nNumChars < LINE_BUFF_SIZE && nTotalChars < nRealFileSizeChars) {
+			while (nTotalChars < nRealFileSizeChars && nNumChars < LINE_BUFF_SIZE && *pRunning != L'\n') {
 				if (*pRunning == 0) {
 					bIsNull = true;
 				}
@@ -934,7 +936,7 @@ bool CFileList::TryReadingSlideShowList(const CString & sSlideShowFile) {
 		} else {
 			char* pRunning = fileBuff;
 			bool bIsNull = false;
-			while (*pRunning != '\n' && nNumChars < LINE_BUFF_SIZE && nTotalChars < nRealFileSizeChars) {
+			while (nTotalChars < nRealFileSizeChars && nNumChars < LINE_BUFF_SIZE && *pRunning != '\n') {
 				if (*pRunning == 0) {
 					bIsNull = true;
 				}

@@ -38,3 +38,25 @@ TEST_CASE("キーの表記と内部のキーコードを相互に変換する") 
 	int combined = CKeyMap::GetCombinedKeyCode('P', false, true, true);
 	CHECK(ToUtf8(CKeyMap::GetShortcutKey(combined)) == "Ctrl+Shift+P");
 }
+
+TEST_CASE("画像のパスを並べたリストを、行の形や長さによらず読む") {
+	TempDir temp;
+	Bytes data(1, 0);
+	const std::string first = ToUtf8(temp.Write(_T("a.png"), data));
+	const std::string second = ToUtf8(temp.Write(_T("b.png"), data));
+	const std::string paths = first + "\r\n" + second + "\r\n";
+	// 64 バイトに収まらない長い一時フォルダーでは、相対パスを使う
+	const std::string shortList = first.size() + 2 < 64 ? first + "\r\n" : ".\\a.png\r\n";
+	struct { LPCTSTR Name; std::string Content; std::vector<std::string> Titles; } cases[] = {
+		{ _T("no-tag.txt"), "encoding=\"utf-8\"\r\n" + paths, { "a.png", "b.png" } },
+		{ _T("short.txt"), shortList, { "a.png" } },
+		{ _T("xml.txt"), "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n" + paths, { "a.png", "b.png" } },
+	};
+	CDirectoryWatcher watcher(NULL);
+	for (const auto& c : cases) {
+		CAPTURE(ToUtf8(c.Name));
+		CString path = temp.Write(c.Name, Bytes(c.Content.begin(), c.Content.end()));
+		CFileList list(path, watcher, Helpers::FS_FileName, true, true);
+		CHECK(Titles(list) == c.Titles);
+	}
+}
