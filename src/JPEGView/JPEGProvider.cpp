@@ -139,7 +139,7 @@ void CJPEGProvider::NotifyNotUsed(CJPEGImage* pImage) {
 	// mark image as unused but do not remove yet from request queue
 	std::list<CImageRequest*>::iterator iter;
 	for (iter = m_requestList.begin( ); iter != m_requestList.end( ); iter++ ) {
-		if ((*iter)->Image == pImage) {
+		if ((*iter)->Image == pImage && (pImage != NULL || (*iter)->InUse)) {
 			(*iter)->InUse = false;
 			(*iter)->IsActive = false;
 			return;
