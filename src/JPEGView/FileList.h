@@ -84,6 +84,8 @@ public:
 	void Last();
 	// Move away from current image, either forward or backward (if on last image)
 	CFileList* AwayFromCurrent();
+	// Move to the file with the given name (with path). Returns false and does not move if the file is not in the list
+	bool GotoFile(LPCTSTR sFileName);
 	// Filename (with path) of the current item in the list, NULL if none
 	LPCTSTR Current() const;
 	// File title of the current item in the list, NULL if none

@@ -1455,8 +1455,11 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 							GotoImage(POS_Current);
 						} else {
 							Invalidate();
-							if (m_pFileList->Current() == NULL) GotoImage(POS_First);
-							else GotoImage(POS_Previous);
+							m_pFileList = fileListOfDeletedImage;
+							if (!m_pFileList->GotoFile(currentFileName) && m_pFileList->Current() == NULL) {
+								m_pFileList->First();
+							}
+							GotoImage(POS_Current);
 						}
 					}
 				}

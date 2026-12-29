@@ -64,3 +64,45 @@ TEST_CASE("MAX_PATH 以上の長いパスの削除は、失敗を返す") {
 	CString path = temp.Path(CString(_T('a'), 300) + _T(".png"));
 	CHECK_FALSE(list.DeleteFile(path));
 }
+
+TEST_CASE("末尾の画像から離れた後に、元の画像へ戻れる") {
+	for (int count = 1; count <= 3; count++) {
+		CAPTURE(count);
+		TempDir temp;
+		CString last;
+		for (int i = 0; i < count; i++) {
+			CString name;
+			name.Format(_T("%d.png"), i);
+			last = temp.Write(name, Bytes(1, 0));
+		}
+		CFileList list(last, Helpers::FS_FileName, true, false);
+		list.AwayFromCurrent();
+		CHECK(list.GotoFile(last));
+		REQUIRE(list.Current() != nullptr);
+		CHECK(ToUtf8(list.Current()) == ToUtf8(last));
+	}
+}
+
+TEST_CASE("一覧にないファイルへは移動しない") {
+	TempDir temp;
+	const CString path = temp.Write(_T("a.png"), Bytes(1, 0));
+	CFileList list(path, Helpers::FS_FileName, true, true);
+	CHECK_FALSE(list.GotoFile(temp.Path(_T("b.png"))));
+	REQUIRE(list.Current() != nullptr);
+	CHECK(ToUtf8(list.Current()) == ToUtf8(path));
+}
+
+TEST_CASE("別のフォルダーにある同じ名前のファイルを区別する") {
+	TempDir first, second;
+	const CString firstPath = first.Write(_T("a.png"), Bytes(1, 0));
+	const CString secondPath = second.Write(_T("a.png"), Bytes(1, 0));
+	const std::string paths = ToUtf8(firstPath) + "\r\n" + ToUtf8(secondPath) + "\r\n";
+	const std::string content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n" + paths;
+	CFileList list(first.Write(_T("list.txt"), Bytes(content.begin(), content.end())), Helpers::FS_FileName, true, true);
+	CHECK(list.GotoFile(secondPath));
+	REQUIRE(list.Current() != nullptr);
+	CHECK(ToUtf8(list.Current()) == ToUtf8(secondPath));
+	CHECK(list.GotoFile(firstPath));
+	REQUIRE(list.Current() != nullptr);
+	CHECK(ToUtf8(list.Current()) == ToUtf8(firstPath));
+}
