@@ -44,7 +44,7 @@ public:
 
 	// Notifies that the specified image is no longer used and its memory can be freed.
 	// The CJPEGProvider class may decide to keep the image cached.
-	// In all cases, accessing the image after having called this method may causes access violation.
+	// In all cases, accessing the image after having called this method may cause access violation.
 	void NotifyNotUsed(CJPEGImage* pImage);
 
 	// Clears the request for the given image from the request queue.

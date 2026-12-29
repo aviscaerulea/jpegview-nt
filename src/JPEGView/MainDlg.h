@@ -33,7 +33,7 @@ class CHelpDlg;
 
 enum EMouseEvent;
 
-// The main dialog is a full screen modal dialog with no border and no window title.
+// The main dialog is a modal dialog, shown either full screen (no border and no window title) or as a normal window.
 // This dialog is the main window of the JPEGView application.
 class CMainDlg : public CDialogImpl<CMainDlg>
 {
@@ -243,7 +243,7 @@ private:
 	bool m_bUserPan; // user has zoomed and panned away from default values
 	bool m_bResizeForNewImage;
 	double m_dZoom, m_dRealizedZoom;
-	double m_dStartZoom; // zoom when start zoomin in zoom mode
+	double m_dStartZoom; // zoom when start zooming in zoom mode
 	double m_dZoomAtResizeStart; // zoom factor when user started resizing JPEGView main window
 	double m_dZoomMult;
 	bool m_bZoomMode;
@@ -384,7 +384,7 @@ private:
 	void InvalidateHelpDlg();
 	bool CloseHelpDlg();
 	LONG SetCurrentWindowStyle();
-	// this is for animated GIFs
+	// this is for animated images
 	void StartAnimation();
 	void AdjustAnimationFrameTime();
 	void StopAnimation();

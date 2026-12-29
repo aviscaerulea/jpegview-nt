@@ -20,7 +20,7 @@ struct CDimRect {
 class CJPEGImage {
 public:
 	// Ownership of memory in pPixels goes to class, accessing this pointer after the constructor has been called
-	// may causes access violations (use OriginalPixels() instead).
+	// may cause access violations (use OriginalPixels() instead).
 	// nChannels can be 1 (greyscale image), 3 (BGR color image) or 4 (BGRA color image, A ignored)
 	// pEXIFData can be a pointer to the APP1 block containing the EXIF data. If this pointer is null
 	// no EXIF data is available.
@@ -292,7 +292,7 @@ public:
 		return m_eImageFormat == IF_JPEG || m_eImageFormat == IF_WindowsBMP || m_eImageFormat == IF_PNG || m_eImageFormat == IF_TIFF || m_eImageFormat == IF_GIF;
 	}
 
-	// Gets if this image is part of an animation (animated GIF)
+	// Gets if this image is part of an animation
 	bool IsAnimation() const { return m_bIsAnimation; }
 
 	// Gets the frame index if this is a multiframe image, 0 otherwise
@@ -301,7 +301,7 @@ public:
 	// Gets the number of frames for multiframe images, 1 otherwise
 	int NumberOfFrames() const { return m_nNumberOfFrames; }
 
-	// Gets the frame time in milliseconds for animations (animated GIF)
+	// Gets the frame time in milliseconds for animations
 	// Defaults to 100ms for frame times <=10, to match behavior of web browsers
 	int FrameTimeMs() const { return m_nFrameTimeMs <= 10 ? 100 : m_nFrameTimeMs; }
 
@@ -354,7 +354,7 @@ private:
 	int m_nEXIFSize;
 	CEXIFReader* m_pEXIFReader;
 	CString m_sJPEGComment;
-	int m_nOrigWidth, m_nOrigHeight; // these may changes by rotation
+	int m_nOrigWidth, m_nOrigHeight; // these may change by rotation
 	int m_nInitOrigWidth, m_nInitOrigHeight; // original width of image when constructed (before any rotation and crop)
 	int m_nOriginalChannels;
 	__int64 m_nPixelHash;

@@ -372,7 +372,7 @@ LRESULT CMainDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam
 		IMAGE_ICON, ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR | LR_SHARED);
 	SetIcon(hIconSmall, FALSE);
 
-	// turn on/off mouse coursor
+	// turn on/off mouse cursor
 	m_bMouseOn = !m_bFullScreenMode;
 	::ShowCursor(m_bMouseOn);
 
@@ -484,7 +484,7 @@ LRESULT CMainDlg::OnPaint(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, B
 		memDCMgr.ExcludeFromClippingRegion(dc, excludedClippingRects);
 		dc.FillRect(&m_clientRect, backBrush);
 	} else {
-		// do this as very first - may changes size of image
+		// do this as very first - may change size of image
 		m_pCurrentImage->VerifyRotation(CRotationParams(m_pCurrentImage->GetRotationParams(), m_nRotation));
 
 		// Find out zoom multiplier if not yet known
@@ -492,7 +492,7 @@ LRESULT CMainDlg::OnPaint(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, B
 			m_dZoomMult = GetZoomMultiplier(m_pCurrentImage, m_clientRect);
 		}
 
-		// find out the new vitual image size and the size of the bitmap to request
+		// find out the new virtual image size and the size of the bitmap to request
 		CSize newSize = Helpers::GetVirtualImageSize(m_pCurrentImage->OrigSize(),
 			m_clientRect.Size(), IsAdjustWindowToImage() ? Helpers::ZM_FitToScreenNoZoom : 
 			   (m_isUserFitToScreen ? m_autoZoomFitToScreen : GetAutoZoomMode()), m_dZoom);
@@ -602,7 +602,7 @@ void CMainDlg::PaintToDC(CDC& dc) {
 	if (pCurrentImage == NULL) {
 		dc.FillRect(&m_clientRect, backBrush);
 	} else {
-		// do this as very first - may changes size of image
+		// do this as very first - may change size of image
 		pCurrentImage->VerifyRotation(CRotationParams(pCurrentImage->GetRotationParams(), GetRotation()));
 
 		// find out the new virtual image size and the size of the bitmap to request
@@ -1609,7 +1609,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 					m_pCurrentImage->RestoreInitialParameters(m_pFileList->Current(), 
 						GetDefaultProcessingParams(), procFlags, 0, -1, CPoint(0, 0), CSize(0, 0), CSize(0, 0));
 					*m_pImageProcParams = GetDefaultProcessingParams();
-					// Sunset and night shot detection may has changed this
+					// Sunset and night shot detection may have changed this
 					m_pImageProcParams->LightenShadows = m_pCurrentImage->GetInitialProcessParams().LightenShadows;
 					InitFromProcessingFlags(procFlags, m_bHQResampling, m_bAutoContrast, m_bAutoContrastSection, m_bLDC, m_bLandscapeMode);
 					m_nRotation = m_pCurrentImage->GetInitialRotation();
@@ -2159,7 +2159,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 	}
 }
 
-// Setting window styles have gotten out of hand with the addition of no title bar
+// Setting window styles has gotten out of hand with the addition of no title bar
 // instead of each call trying to figure out the logic, consolidate it to one function
 LONG CMainDlg::SetCurrentWindowStyle() {
 	if (!m_bWindowBorderless) {
@@ -2348,7 +2348,7 @@ void CMainDlg::SetAsDefaultViewer() {
 	MouseOn();
 
 	if (Helpers::GetWindowsVersion() >= 602) {
-		// It is Windows 8 or later, launch the system provided assiciation setting dialog
+		// It is Windows 8 or later, launch the system provided association setting dialog
 		CFileExtensionsRegistrationWindows8 registry;
 		if (registry.RegisterJPEGView()) {
 			registry.LaunchApplicationAssociationDialog();
@@ -2968,7 +2968,7 @@ void CMainDlg::StopSlideShowTimer(void) {
 }
 
 void CMainDlg::StartMovieMode(double dFPS) {
-	// if more than this number of frames are requested per seconds, it is considered to be a movie
+	// if more than this number of frames are requested per second, it is considered to be a movie
 	const double cdFPSMovie = 4.9;
 
 	m_dMovieFPS = dFPS;
@@ -2981,7 +2981,7 @@ void CMainDlg::StartMovieMode(double dFPS) {
 	if (!m_bKeepParams && dFPS > cdFPSMovie) {
 		ExecuteCommand(IDM_KEEP_PARAMETERS);
 	}
-	// Turn off high quality resamping and auto corrections when requested to play many frames per second
+	// Turn off high quality resampling and auto corrections when requested to play many frames per second
 	if (dFPS > cdFPSMovie) {
 		m_bProcFlagsTouched = true;
 		m_bHQResampling = false;

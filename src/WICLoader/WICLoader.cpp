@@ -45,7 +45,7 @@ __declspec(dllexport) bool __stdcall WICPresent(void) {
 }
 
 // Loads the given image file with WIC. Returns NULL if loading fails. Memory is allocated and deallocated by the
-// given function pointers be decouple from CRT version
+// given function pointers to decouple from CRT version
 __declspec(dllexport) byte* __stdcall LoadImageWithWIC(LPCWSTR fileName, Allocator* allocator, Deallocator* deallocator,
 	unsigned int* width, unsigned int* height) {
 

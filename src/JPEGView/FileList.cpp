@@ -699,7 +699,7 @@ CFileList* CFileList::WrapToNextImage() {
 		if (dirList.size() == 0) {
 			return NULL; // no sibling folders
 		}
-		dirList.sort(); // sort is alphabetically
+		dirList.sort(); // sort is alphabetical
 
 		// now find the current folder and take the next in list
 		// to handle the wrap around, two iterations are needed (in case the current folder is the last in the list)
@@ -882,7 +882,7 @@ bool CFileList::TryReadingSlideShowList(const CString & sSlideShowFile) {
 	if ((fptr = _tfopen(sSlideShowFile,_T("rb"))) == NULL) {
 		return false;
 	}
-	// Try to detect if this is a UTF16 Unicode text file or a ANSI or UTF-8 coded file
+	// Try to detect if this is a UTF16 Unicode text file or an ANSI or UTF-8 coded file
 	const int NUMPROBE = 64;
 	uint8 buff[NUMPROBE + 1];
 	bool bUnicode;

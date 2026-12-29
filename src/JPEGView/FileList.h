@@ -74,7 +74,7 @@ public:
 	void ModificationTimeChanged();
 
 	// Move to next file in list, wrap according to navigation mode. The filelist object
-	// of the next item is returned (in most situation the same object)
+	// of the next item is returned (in most situations the same object)
 	CFileList* Next();
 	// Move to previous file in list. The filelist object of the prev item is returned.
 	CFileList* Prev();

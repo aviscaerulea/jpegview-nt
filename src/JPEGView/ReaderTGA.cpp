@@ -10,10 +10,10 @@
 // The reader supports 8, 15, 16, 24 and 32 bit TGAs
 
 // The following types are supported
-#define TGA_INDEXED	 1		// This tells us it's a indexed 8 bit file
+#define TGA_INDEXED	 1		// This tells us it's an indexed 8 bit file
 #define TGA_RGB		 2		// This tells us it's a normal RGB (really BGR) file
 #define TGA_MONO	 3		// This tells us it's a monochrome file
-#define TGA_RLE_INDEXED		9   // This tells us it's a indexed 8 bit Run-Length Encoded (RLE) file
+#define TGA_RLE_INDEXED		9   // This tells us it's an indexed 8 bit Run-Length Encoded (RLE) file
 #define TGA_RLE_RGB		10		// This tells us that the targa is Run-Length Encoded (RLE) RGB file
 #define TGA_RLE_MONO	11		// This tells us that the targa is Run-Length Encoded (RLE) monochrome file
 
@@ -60,7 +60,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	byte attributes = 0;                // Image attributes
 	byte colormapType = 0;			// 1 if a color map is present
 	FILE *pFile = NULL;					// The file pointer
-	int channels = 0;					// The channels of the image (3 = RGB : 4 = RGBA)
+	int channels = 0;					// Uncompressed RGB: channels per pixel (3 or 4), RLE: bytes per pixel in the file (1 to 4)
 	int stride = 0;						// The stride (channels * width)
 	int i = 0;							// A counter
 
@@ -243,11 +243,11 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 		// 
 		// Anyway, we know that RLE is a basic type compression.  It takes
 		// colors that are next to each other and then shrinks that info down
-		// into the color and a integer that tells how much of that color is used.
+		// into the color and an integer that tells how much of that color is used.
 		// For instance:
 		// aaaaabbcccccccc would turn into a5b2c8
-		// Well, that's fine and dandy and all, but how is it down with RGB colors?
-		// Simple, you read in an color count (rleID), and if that number is less than 128,
+		// Well, that's fine and dandy and all, but how is it done with RGB colors?
+		// Simple, you read in a color count (rleID), and if that number is less than 128,
 		// it does NOT have any optimization for those colors, so we just read the next
 		// pixels normally.  Say, the color count was 28, we read in 29 colors like normal.
 		// If the color count is 128 or more, that means that the next color is optimized and
