@@ -59,7 +59,7 @@ CJPEGImage* CReaderBMP::ReadBmpImage(LPCTSTR strFileName, bool& bOutOfMemory) {
 		fclose(fptr);
 		return NULL;
 	}
-	/* Only 24 and 32 bpp */
+	/* Only 8, 24 and 32 bpp */
 	if (infoheader.bits != 24 && infoheader.bits != 32 && infoheader.bits != 8) {
 		fclose(fptr);
 		return NULL;

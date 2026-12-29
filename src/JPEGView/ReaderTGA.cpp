@@ -51,16 +51,16 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 	bOutOfMemory = false;
 
 	WORD width = 0, height = 0;			// The dimensions of the image
-	WORD colormapStart = 0;             // Start of color map after header (in bytes)
-	WORD colormapLen = 0;               // Length of color map in bytes
+	WORD colormapStart = 0;             // Index of the first color map entry
+	WORD colormapLen = 0;               // Number of color map entries
 	byte colormapBits = 0;              // Bits per color map entry
-	byte length = 0;					// The length in bytes to the pixels
+	byte length = 0;					// The length in bytes of the image ID field
 	byte imageType = 0;					// The image type (RLE, RGB, Alpha...)
 	byte bits = 0;						// The bits per pixel for the image (16, 24, 32)
 	byte attributes = 0;                // Image attributes
 	byte colormapType = 0;			// 1 if a color map is present
 	FILE *pFile = NULL;					// The file pointer
-	int channels = 0;					// The channels of the image (3 = RGA : 4 = RGBA)
+	int channels = 0;					// The channels of the image (3 = RGB : 4 = RGBA)
 	int stride = 0;						// The stride (channels * width)
 	int i = 0;							// A counter
 
@@ -70,7 +70,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 		return NULL;
 	}
 
-	// Read in the length in bytes from the header to the pixel data
+	// Read in the length in bytes of the image ID field
 	fread(&length, sizeof(byte), 1, pFile);
 	
 	// Read if the file has a color map
@@ -134,7 +134,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 		return NULL;
 	}
 
-	// Now we move the file pointer to the pixel data
+	// Skip the image ID field
 	if (fseek(pFile, length, SEEK_CUR) != 0)
 	{
 		delete[] pImageData;
@@ -198,7 +198,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 		if(bits == 24 || bits == 32)
 		{
 			// Calculate the channels (3 or 4)
-			// Next, we calculate the stride and allocate enough memory for on pixel line.
+			// Next, we calculate the stride.
 			channels = bits / 8;
 			stride = channels * width;
 
@@ -215,7 +215,7 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 			unsigned short pixel = 0;
 
 			// Since we convert 16-bit images to 24 bit, we hardcode the channels to 3.
-			// We then calculate the stride and allocate memory for the pixels.
+			// We then calculate the stride.
 			channels = 3;
 			stride = channels * width;
 
@@ -250,8 +250,8 @@ CJPEGImage* CReaderTGA::ReadTgaImage(LPCTSTR strFileName, COLORREF backgroundCol
 		// Well, that's fine and dandy and all, but how is it down with RGB colors?
 		// Simple, you read in an color count (rleID), and if that number is less than 128,
 		// it does NOT have any optimization for those colors, so we just read the next
-		// pixels normally.  Say, the color count was 28, we read in 28 colors like normal.
-		// If the color count is over 128, that means that the next color is optimized and
+		// pixels normally.  Say, the color count was 28, we read in 29 colors like normal.
+		// If the color count is 128 or more, that means that the next color is optimized and
 		// we want to read in the same pixel color for a count of (colorCount - 127).
 		// It's 127 because we add 1 to the color count, as you'll notice in the code.
 

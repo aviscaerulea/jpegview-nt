@@ -168,7 +168,7 @@ JPEGView は mimalloc メモリアロケータを使用してメモリ割り当�
   → FileList（ディレクトリ列挙）
   → JPEGProvider（キャッシュ管理 + 先読み）
   → ImageLoadThread（非同期ワーカースレッド）
-  → GetImageFormat()：マジックバイトで形式判定
+  → GetImageFormat()：マジックバイトで形式判定（決まらない形式は拡張子で判定）
   → ProcessRead*Request()：形式別デコード関数にディスパッチ
   → CJPEGImage 生成（生ピクセル + EXIF メタデータ）
   → WM_IMAGE_LOAD_COMPLETED → MainDlg に通知
@@ -200,7 +200,11 @@ JPEGView は mimalloc メモリアロケータを使用してメモリ割り当�
 - **AVIF**: libavif → libheif → WIC
 - **JPEG**: TurboJpeg → GDI+
 - **BMP**: CReaderBMP → GDI+
-- **その他**: GDI+
+- **PNG**: libpng → GDI+
+- **PSD**: PsdReader → 埋め込みサムネイル
+- **TGA、WebP、JXL、QOI、SVG、RAW、WIC**: 別デコーダへのフォールバックなし
+
+GIF、TIFF、不明な形式は最初から GDI+ で読む。
 
 ### 主要コンポーネント
 
@@ -224,7 +228,7 @@ Windows Template Library (WTL) ベース。`Panel` / `PanelMgr` による UI パ
 - `ImageLoadThread`（`CWorkThread` 派生）で非同期画像読み込み
 - アニメーションのデコーダは `ImageLoadThread` ごとに 1 つ持ち、スレッド間で共有しない。`JPEGProvider` は同じファイルの要求を同じスレッドへ割り当てる
 - 終了時に 10 秒待っても止まらないスレッドは、オブジェクトを解放せずプロセスの終了に任せる
-- `ProcessingThreadPool` で物理コア数分の並列画像処理（上限 64、INI で設定可能）
+- `ProcessingThreadPool` で論理コア数分の並列画像処理（上限 64、INI で設定可能）
 - AVIF デコーダのスレッド数も INI 設定値を使用（`CPUCoresUsed`）
 - HEIF デコーダのタイル並列数も INI 設定値を使用（`CPUCoresUsed`。C++ ラッパから消えた設定 API を C API `heif_context_set_max_decoding_threads` で呼ぶ）
 - アルファブレンド処理の並列化（WebP/PNG/JXL/AVIF/HEIF/QOI 共通の `AlphaBlendBackgroundParallel`、10 万ピクセル以上で最大 8 スレッド）
@@ -253,8 +257,8 @@ JPEGView の高速表示は以下 6 層の最適化技術の組み合わせで�
 
 **対象ファイル**: `ProcessingThreadPool.cpp`, `AVIFWrapper.cpp`
 
-- **ストリップ分割**: 画像を水平ストリップに分割し、物理コア数 - 1 のワーカースレッド + 呼び出し元スレッドで並列処理
-- **スレッド数上限**: INI 設定 `CPUCoresUsed` で最大 64 まで設定可能（デフォルト: 自動検出された物理コア数）
+- **ストリップ分割**: 画像を水平ストリップに分割し、論理コア数 - 1 のワーカースレッド + 呼び出し元スレッドで並列処理
+- **スレッド数上限**: INI 設定 `CPUCoresUsed` で最大 64 まで設定可能（デフォルト: 自動検出された論理コア数）
 - **AVIF デコーダ並列化**: libavif/dav1d のデコードスレッド数も INI 設定値を使用（従来はハードコード 256）
 - **最小ピクセル閾値**: 10 万ピクセル未満または高さ 12 以下はシングルスレッド（オーバーヘッド回避）
 - **キャッシュ最適化**: ストリップあたり最大 10 万ピクセルに制限し、L2/L3 キャッシュに収まるサイズを維持
@@ -271,14 +275,14 @@ JPEGView の高速表示は以下 6 層の最適化技術の組み合わせで�
 - **方向制御**: FORWARD（次の画像）/BACKWARD（前の画像）/TOGGLE（2 画像間切り替え）で先読み方向を制御
 - **バンドル先読み**: `StartNewRequestBundle()` で次/前の複数画像を一括で非同期ロード開始
 - **事前処理**: 先読みスレッド上でデコードだけでなくリサイズ+画像処理まで実行し、表示用 DIB を準備完了状態にする
-- **キャッシュ保持**: 方向転換時も先読みキャッシュを保持（TOGGLE は例外的に全破棄して高速切り替え）
+- **キャッシュ保持**: 方向転換時も先読みキャッシュを保持（TOGGLE では先読み済みの未使用画像も削除候補に含め、バッファ数を超えた分だけ古い順に削除）
 
 #### 4. 非同期画像読み込み
 
 **対象ファイル**: `ImageLoadThread.cpp`
 
 - **非同期キュー**: `ProcessAsync()` でリクエストを非同期キューに投入、ワーカースレッドで処理
-- **マジックバイト判定**: 最初の 16 バイトで画像フォーマットを判定（拡張子に依存しない）
+- **マジックバイト判定**: 最初の 16 バイトで画像フォーマットを判定し、決まらない形式（TGA、SVG、WIC 対象、CR3 以外の RAW など）は拡張子で判定
 - **完了通知**: `WM_IMAGE_LOAD_COMPLETED` メッセージポストまたは `WaitForSingleObject` でブロック待機
 
 #### 5. LRU キャッシュ

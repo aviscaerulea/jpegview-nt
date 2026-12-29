@@ -298,7 +298,7 @@ void* SvgReader::ReadImage(int& width, int& height, int& bpp,
 	const uint32_t* argbData = (const uint32_t*)bitmap.data();
 	int pixelCount = width * height;
 
-	// BGRA 形式にコピー + バイトスワップ
+	// BGRA 形式にコピー
 	unsigned char* pPixelData = new unsigned char[pixelCount * 4];
 	for (int i = 0; i < pixelCount; i++) {
 		uint32_t pixel = argbData[i];

@@ -191,7 +191,7 @@ namespace Helpers {
 	// Tests if the CPU supports AVX2, SSE, MMX(2)
 	CPUType ProbeCPU(void);
 
-	// Get number of cores per physical processor, not counting hyperthreading
+	// Get number of logical processors, including hyperthreading
 	int NumCoresPerPhysicalProc(void);
 
 	// 最適なスレッド数を取得（論理コア数）

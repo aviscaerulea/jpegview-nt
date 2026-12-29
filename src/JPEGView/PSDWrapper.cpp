@@ -153,7 +153,7 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory)
 		}
 		ThrowIf(bOutOfMemory || max(nHeight, nWidth) > MAX_IMAGE_DIMENSION || !min(nHeight, nWidth));
 
-		// PSD can have bit depths of 1, 2, 4, 8, 16, 32
+		// PSD can have bit depths of 1, 8, 16, 32
 		unsigned short nBitDepth = ReadUShortFromFile(hFile);
 		// Only 8-bit is supported for now
 		ThrowIf(nBitDepth != 8);
@@ -269,7 +269,7 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory)
 			SeekFile(hFile, (nResourceSize + 1) & -2);
 		}
 		
-		// Go back to start of file
+		// Go to start of Layer and Mask Info section
 		SeekFileFromStart(hFile, PSD_HEADER_SIZE + 4 + nColorDataSize + 4 + nResourceSectionSize);
 
 		// Skip Layer and Mask Info section
@@ -420,7 +420,7 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, bool& bOutOfMemory)
 		ICCProfileTransform::DoTransform(transform, pPixelData, pPixelData, nWidth, nHeight, nRowSize);
 
 		if (nChannels == 4) {
-			// Multiply alpha value into each AABBGGRR pixel
+			// Multiply alpha value into each AARRGGBB pixel
 			uint32* pImage32 = (uint32*)pPixelData;
 			// Blend K channel for CMYK images, alpha channel for RGBA images
 			COLORREF backgroundColor = nColorMode == MODE_CMYK ? 0 : CSettingsProvider::This().ColorTransparency();

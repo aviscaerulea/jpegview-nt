@@ -46,7 +46,7 @@ CJPEGImage* CJPEGProvider::RequestImage(CFileList* pFileList, EReadAheadDirectio
 	// Search if we have the requested image already present or in progress
 	CImageRequest* pRequest = FindRequest(strFileName, nFrameIndex);
 	bool bDirectionChanged = eDirection != m_eOldDirection || eDirection == TOGGLE;
-	// 双方向先読みなので方向転換時も先読みキャッシュを保持（TOGGLE は例外的に全破棄）
+	// 双方向先読みなので方向転換時も先読みキャッシュを保持（TOGGLE では先読み済みの未使用画像も削除候補に含め、バッファ数を超えた分だけ古い順に削除）
 	bool bRemoveAlsoActiveRequests = (eDirection == TOGGLE && bDirectionChanged);
 	bool bWasOutOfMemory = false;
 	m_eOldDirection = eDirection;
@@ -331,7 +331,7 @@ void CJPEGProvider::GetLoadedImageFromWorkThread(CImageRequest* pRequest) {
 }
 
 CImageLoadThread* CJPEGProvider::SearchThreadForNewRequest(LPCTSTR sFileName) {
-	// The thread that has read a frame of this file keeps the file open for the next frames
+	// The thread that has read a frame of this file keeps its animation decoder for the next frames
 	for (CImageRequest* pRequest : m_requestList) {
 		if (_tcsicmp(pRequest->FileName, sFileName) == 0) {
 			return pRequest->Thread;

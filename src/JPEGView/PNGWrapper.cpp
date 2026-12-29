@@ -14,7 +14,7 @@
  * Modified from "load4apng.c"
  * Original: https://sourceforge.net/projects/apng/files/libpng/examples/
  *
- * loads APNG from memory one frame at a time (32bpp), restarts when done
+ * loads the requested frame of an APNG from memory (32bpp), decoding again from the first frame when an earlier one is requested,
  * including frames composition.
  *
  * needs apng-patched libpng.
@@ -176,7 +176,7 @@ bool PngReader::BeginReading(bool& outOfMemory)
 	cache.info_ptr = png_create_info_struct(cache.png_ptr);
 	if (cache.info_ptr == NULL)
 		return false;
-	// skip png signature since we already checked it
+	// ReadImage has removed the png signature from the buffer, so tell libpng that these 8 bytes are already handled
 	png_set_sig_bytes(cache.png_ptr, 8);
 	// custom read function so we can read from memory
 	png_rw_ptr read_data_fn = [](png_structp png_ptr, png_bytep outbuffer, png_size_t sizebytes)

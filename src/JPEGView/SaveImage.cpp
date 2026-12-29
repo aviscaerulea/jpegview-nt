@@ -44,7 +44,7 @@ static uint8* FindFirstJPEGMarker(void* pJPEGStream, int nStreamLength) {
 			break;
 		}
 		else {
-			break; // block with pixel data found, start hashing from here
+			break; // block with pixel data found
 		}
 	} while (nIndex < nStreamLength);
 

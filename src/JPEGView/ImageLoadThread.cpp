@@ -489,7 +489,7 @@ void CImageLoadThread::DeleteCachedAvifDecoder() {
 #endif
 }
 
-// AABBGGRR ピクセル列のアルファ値を背景色へ乗算する
+// AARRGGBB ピクセル列のアルファ値を背景色へ乗算する
 // 10 万ピクセル以上は最大 8 スレッドのストリップ分割で並列処理する
 static void AlphaBlendBackgroundParallel(uint32* pImage32, int nTotalPixels) {
 	COLORREF bgColor = CSettingsProvider::This().ColorTransparency();
@@ -687,7 +687,7 @@ void CImageLoadThread::ProcessReadWEBPRequest(CRequest * request) {
 			void* pEXIFData;
 			uint8* pPixelData = (uint8*)m_webpReader.ReadImage(nWidth, nHeight, nBPP, bHasAnimation, request->FrameIndex, nFrameCount, nFrameTimeMs, pEXIFData, request->OutOfMemory, pBuffer, nFileSize);
 			if (pPixelData && nBPP == 4) {
-				// Multiply alpha value into each AABBGGRR pixel
+				// Multiply alpha value into each AARRGGBB pixel
 				AlphaBlendBackgroundParallel((uint32*)pPixelData, nWidth * nHeight);
 
 				if (bHasAnimation) {
@@ -770,7 +770,7 @@ void CImageLoadThread::ProcessReadPNGRequest(CRequest* request) {
 			if (pPixelData != NULL) {
 				if (bHasAnimation)
 					m_sLastPngFileName = sFileName;
-				// Multiply alpha value into each AABBGGRR pixel
+				// Multiply alpha value into each AARRGGBB pixel
 				AlphaBlendBackgroundParallel((uint32*)pPixelData, nWidth * nHeight);
 
 				request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, pEXIFData, 4, 0, IF_PNG, bHasAnimation, request->FrameIndex, nFrameCount, nFrameTimeMs);
@@ -852,7 +852,7 @@ void CImageLoadThread::ProcessReadJXLRequest(CRequest* request) {
 			if (pPixelData != NULL) {
 				if (bHasAnimation)
 					m_sLastJxlFileName = sFileName;
-				// Multiply alpha value into each AABBGGRR pixel
+				// Multiply alpha value into each AARRGGBB pixel
 				AlphaBlendBackgroundParallel((uint32*)pPixelData, nWidth * nHeight);
 
 				request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, pEXIFData, 4, 0, IF_JXL, bHasAnimation, request->FrameIndex, nFrameCount, nFrameTimeMs);
@@ -922,7 +922,7 @@ void CImageLoadThread::ProcessReadAVIFRequest(CRequest* request) {
 			if (pPixelData != NULL) {
 				if (bHasAnimation)
 					m_sLastAvifFileName = sFileName;
-				// Multiply alpha value into each AABBGGRR pixel
+				// Multiply alpha value into each AARRGGBB pixel
 				AlphaBlendBackgroundParallel((uint32*)pPixelData, nWidth * nHeight);
 
 				request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, pEXIFData, 4, 0, IF_AVIF, bHasAnimation, request->FrameIndex, nFrameCount, nFrameTimeMs);
@@ -980,7 +980,7 @@ void CImageLoadThread::ProcessReadHEIFRequest(CRequest* request) {
 			void* pEXIFData;
 			uint8* pPixelData = (uint8*)HeifReader::ReadImage(nWidth, nHeight, nBPP, nFrameCount, pEXIFData, request->OutOfMemory, request->FrameIndex, pBuffer, nFileSize);
 			if (pPixelData != NULL) {
-				// Multiply alpha value into each AABBGGRR pixel
+				// Multiply alpha value into each AARRGGBB pixel
 				AlphaBlendBackgroundParallel((uint32*)pPixelData, nWidth * nHeight);
 
 				request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, pEXIFData, nBPP, 0, IF_HEIF, false, request->FrameIndex, nFrameCount, nFrameTimeMs);
@@ -1050,7 +1050,7 @@ void CImageLoadThread::ProcessReadQOIRequest(CRequest* request) {
 			void* pPixelData = QoiReaderWriter::ReadImage(nWidth, nHeight, nBPP, request->OutOfMemory, pBuffer, nFileSize);
 			if (pPixelData != NULL) {
 				if (nBPP == 4) {
-					// Multiply alpha value into each AABBGGRR pixel
+					// Multiply alpha value into each AARRGGBB pixel
 					AlphaBlendBackgroundParallel((uint32*)pPixelData, nWidth * nHeight);
 				}
 				request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, NULL, nBPP, 0, IF_QOI, false, 0, 1, 0);

@@ -251,8 +251,7 @@ GiveUp:
 #endif
 }
 
-// returns if the CPU supports some form of hardware multiprocessing, e.g. hyperthreading or multicore
-// Windows API で物理コア数を取得（Intel/AMD 両対応）
+// Windows API で論理プロセッサ数（ハイパースレッディングを含む）を取得（Intel/AMD 両対応）
 int NumCoresPerPhysicalProc(void) {
 	DWORD bufLen = 0;
 	GetLogicalProcessorInformation(NULL, &bufLen);
@@ -369,7 +368,7 @@ int FindMoreSpecificPattern(LPCTSTR sPattern1, LPCTSTR sPattern2) {
 	}
 }
 
-// calculate CRT table
+// calculate CRC table
 void CalcCRCTable(unsigned int crc_table[256]) {
 	 for (int n = 0; n < 256; n++) {
 	   unsigned int c = (unsigned int) n;

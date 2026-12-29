@@ -378,11 +378,10 @@ CFileList* CFileList::Next() {
 				pNextList = this;
 				while (pNextList->m_prev != NULL) pNextList = pNextList->m_prev;
 				if (pNextList != this) {
-					return m_bWrapAroundFolder ? GotoFirstShown() : this; // stop here, do not wrap around
+					return m_bWrapAroundFolder ? GotoFirstShown() : this;
 				}
 			}
 			if (pNextList != this) {
-				// leave current iterator on m_iterStart and return the new list
 				return pNextList;
 			}
 		}
