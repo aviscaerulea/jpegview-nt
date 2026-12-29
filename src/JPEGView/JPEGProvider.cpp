@@ -149,7 +149,18 @@ void CJPEGProvider::NotifyNotUsed(CJPEGImage* pImage) {
 	if (pImage != NULL) delete pImage;
 }
 
+void CJPEGProvider::ClearFailedRequests() {
+	std::list<CImageRequest*>::iterator iter = m_requestList.begin();
+	while (iter != m_requestList.end()) {
+		std::list<CImageRequest*>::iterator current = iter++;
+		if ((*current)->Ready && (*current)->Image == NULL) {
+			DeleteElementAt(current);
+		}
+	}
+}
+
 void CJPEGProvider::ClearAllRequests() {
+	ClearFailedRequests();
 	std::list<CImageRequest*>::iterator iter;
 	for (iter = m_requestList.begin( ); iter != m_requestList.end( ); iter++ ) {
 		if (ClearRequest((*iter)->Image)) {

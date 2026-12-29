@@ -53,6 +53,10 @@ public:
 	// Returns if the request was erased or just marked as deleted
 	bool ClearRequest(CJPEGImage* pImage, bool releaseLockedFile = false);
 
+	// Clears all finished requests that failed to load.
+	// This forces reading these files again next time they are requested.
+	void ClearFailedRequests();
+
 	// Clears all requests by marking them as invalid - forces reloading of all images next time they are requested
 	// Any references to CJPEGImage objects get invalid by this call.
 	void ClearAllRequests();

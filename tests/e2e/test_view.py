@@ -162,3 +162,20 @@ def test_モノクロの_RAW_は_埋め込みの色プロファイルを使う�
     app.wait_title(path.name)
     wait_colors(app, expected)
     assert app.quit() == 0
+
+
+# 何もしないコマンドを実行した後に、表示中の画像を再読み込みする Q キー
+RELOAD_COMMAND = {
+    "UserCmd0": "\"KeyCode: Q Cmd: 'cmd /c exit' HelpText: 'Q\\tReload' Flags: 'WaitForTerminate NoWindow ReloadCurrent'\""
+}
+
+
+def test_読み込めなかった画像は_ファイルを直して再読み込みすると表示する(launch, folder):
+    path = folder("rgb.png", "broken.png")
+    path.write_bytes(b"\0")
+    app = launch(path, **RELOAD_COMMAND)
+    app.wait_until(lambda: "ウィンドウの表示", app.title)
+    path.write_bytes(FIXTURE_DIR.joinpath("rgb.png").read_bytes())
+    app.press(ord("Q"))
+    wait_colors(app, COLORS)
+    assert app.quit() == 0

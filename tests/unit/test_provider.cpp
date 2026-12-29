@@ -39,3 +39,16 @@ TEST_CASE("読み込みに失敗した画像は、キャッシュの枠を占め
 	CHECK_UNARY(imageA != nullptr);
 	provider.NotifyNotUsed(imageA);
 }
+
+TEST_CASE("読み込みに失敗したファイルを直すと、全消去の後の再要求で読める") {
+	TempDir temp;
+	CString path = temp.Write(_T("broken.png"), Bytes(1, 0));
+	CJPEGProvider provider(NULL, 1, 3);
+	CHECK_UNARY(Request(provider, path) == nullptr);
+	provider.NotifyNotUsed(NULL);
+	temp.Write(_T("broken.png"), ReadBytes(FixturePath(_T("rgb.png"))));
+	provider.ClearAllRequests();
+	CJPEGImage* image = Request(provider, path);
+	CHECK_UNARY(image != nullptr);
+	provider.NotifyNotUsed(image);
+}
