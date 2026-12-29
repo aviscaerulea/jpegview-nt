@@ -158,3 +158,24 @@ TEST_CASE("終端のない JPEG コメントの外側を読まない") {
 	jpeg.insert(jpeg.end(), outside, outside + sizeof(outside));
 	CHECK_FALSE(Helpers::GetJPEGComment(jpeg.data(), (int)size).IsEmpty());
 }
+
+TEST_CASE("BOM の付いた UNICODE の EXIF ユーザーコメントを、BOM を除いて読む") {
+	const std::wstring text = L"テスト comment";
+	for (bool bigEndian : { true, false }) {
+		CAPTURE(bigEndian);
+		const char code[] = "UNICODE";
+		Bytes value(code, code + sizeof(code));
+		std::wstring marked = L'\xFEFF' + text;
+		for (wchar_t c : marked) {
+			value.push_back((unsigned char)(bigEndian ? c >> 8 : c));
+			value.push_back((unsigned char)(bigEndian ? c : c >> 8));
+		}
+		unsigned int exifOffset = IFD0_OFFSET + IfdSize(1);
+		Bytes rest;
+		AppendIfd(rest, { { 0x9286, 7, (unsigned int)value.size(), exifOffset + IfdSize(1) } }, 0);
+		rest.insert(rest.end(), value.begin(), value.end());
+		Bytes block = ExifBlock({ { 0x8769, 4, 1, exifOffset } }, rest);
+		CEXIFReader reader(block.data(), IF_JPEG);
+		CHECK(ToUtf8(reader.GetUserComment()) == ToUtf8(text.c_str()));
+	}
+}

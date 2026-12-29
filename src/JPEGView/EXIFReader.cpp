@@ -115,10 +115,10 @@ static void ReadUserCommentTag(CString & strOut, uint8* ptr, uint8* pTIFFHeader,
 					bool bLE = bLittleEndian;
 					nSize -= 8;
 					sCodeDesc += 8;
-					if (sCodeDesc[0] == 0xFF && sCodeDesc[1] == 0xFE) {
+					if ((uint8)sCodeDesc[0] == 0xFF && (uint8)sCodeDesc[1] == 0xFE) {
 						bLE = true;
 						nSize -= 2; sCodeDesc += 2;
-					} else if (sCodeDesc[0] == 0xFE && sCodeDesc[1] == 0xFF) {
+					} else if ((uint8)sCodeDesc[0] == 0xFE && (uint8)sCodeDesc[1] == 0xFF) {
 						bLE = false;
 						nSize -= 2; sCodeDesc += 2;
 					}
