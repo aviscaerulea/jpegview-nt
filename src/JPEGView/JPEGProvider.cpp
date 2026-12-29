@@ -238,6 +238,11 @@ bool CJPEGProvider::ClearRequest(CJPEGImage* pImage, bool releaseLockedFile) {
 	for (iter = m_requestList.begin( ); iter != m_requestList.end( ); iter++ ) {
 		if ((*iter)->Image == pImage) {
 			if (releaseLockedFile) {
+				for (CImageRequest* pRequest : m_requestList) {
+					if (!pRequest->Ready && _tcsicmp(pRequest->FileName, (*iter)->FileName) == 0) {
+						::WaitForSingleObject(pRequest->EventFinished, INFINITE);
+					}
+				}
 				for (int i = 0; i < m_nNumThread; i++) {
 					m_pWorkThreads[i]->ReleaseFile((*iter)->FileName);
 				}

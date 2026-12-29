@@ -99,3 +99,33 @@ TEST_CASE("読み終えた先読みの画像は、全消去の後に新しい内
 	CHECK(imageB->OrigWidth() == 800);
 	provider.NotifyNotUsed(imageB);
 }
+
+// デコードに時間がかかる、4000x3000 の 24 ビット無圧縮 TGA
+static Bytes LargeTga() {
+	Bytes tga = { 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xa0, 0x0f, 0xb8, 0x0b, 24, 0x20 };
+	tga.resize(tga.size() + 36000000);
+	return tga;
+}
+
+TEST_CASE("アニメーション GIF は、次のフレームの先読みが残っていても、解放した後に削除できる") {
+	TempDir temp;
+	CString a = temp.Write(_T("a.png"), ReadBytes(FixturePath(_T("rgb.png"))));
+	temp.Write(_T("b.tga"), LargeTga());
+	CString gif = temp.Write(_T("d.gif"), ReadBytes(FixturePath(_T("animated.gif"))));
+	CFileList list(a, Helpers::FS_FileName, true, true);
+	CJPEGProvider provider(NULL, 1, 8);
+	CJPEGImage* image = Request(provider, gif);
+	REQUIRE_UNARY(image != nullptr);
+	provider.NotifyNotUsed(image);
+	image = Request(provider, a, 0, &list);
+	REQUIRE_UNARY(image != nullptr);
+	::Sleep(10);
+	provider.NotifyNotUsed(image);
+	list.Last();
+	image = Request(provider, gif, 0, &list);
+	REQUIRE_UNARY(image != nullptr);
+	provider.NotifyNotUsed(image);
+	provider.ClearRequest(image, true);
+	::Sleep(1000);
+	CHECK_UNARY(::DeleteFile(gif));
+}
