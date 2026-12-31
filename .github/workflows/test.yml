@@ -41,4 +41,4 @@ jobs:
 
       - name: Run E2E tests
         working-directory: tests/e2e
-        run: uv run pytest
+        run: uv run --frozen pytest
