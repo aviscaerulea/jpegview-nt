@@ -21,11 +21,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `abc0fc1` | INI ファイルのコメントを日本語化 |
 | `35bc05d` | INI コメントの日本語化改善、デフォルト値変更（IniEditor→system、NavigateWithMouseWheel→true） |
 | `c97922f` | サードパーティライブラリ更新: libjpeg-turbo 3.1.3, libpng 1.6.54 (APNG パッチ対応), zlib 1.3.1.2, libwebp 1.6.0, libjxl 0.11.1, libheif 1.21.2, dav1d 1.5.3, LibRaw 0.22.0, lcms2 2.18（libpng、zlib、libwebp、lcms2 は submodule だけの更新で、同梱バイナリは古いままだった。現在の版は下表） |
-| `5715140` | パフォーマンス最適化: スレッド数拡大（16→64）、AVIF デコーダ最適化、mimalloc 統合 |
+| `5715140` | パフォーマンス最適化: スレッド数拡大（16→64）、AVIF デコーダ最適化、mimalloc 統合（静的リンクでは `malloc` を置き換えられず効果がなかったため、後に外した） |
 | `d2da9ca` | HEIF デコーダのスレッド並列化追加: libheif の set_max_decoding_threads API で INI 設定の CPUCoresUsed を使用 |
 | `86f89af` | CPU コア数検出を論理コア数（ハイパースレッディング含む）に変更: ProcessorMask ビットカウントで論理プロセッサ数を自動検出 |
 | `497fec1` | Release\|x64 ビルド最適化設定統一: WICLoader PDB 無効化、JPEGView 最適化オプション追加（StringPooling, FunctionLevelLinking, IntrinsicFunctions, OptimizeReferences, EnableCOMDATFolding）|
-| `5a87d08` | mimalloc.lib を git 管理可能ディレクトリに配置: mimalloc\lib64 に配置、LibraryPath に追加してクリーンビルド対応 |
+| `5a87d08` | mimalloc.lib を git 管理可能ディレクトリに配置: mimalloc\lib64 に配置、LibraryPath に追加してクリーンビルド対応（mimalloc とともに後に外した） |
 | `90f725c` | Config ディレクトリに language と doc サブディレクトリを導入: strings_*.txt を language/ に、ドキュメントを doc/ に移動、パス参照修正、INI テンプレート CPUCoresUsed コメント更新 |
 | `1c20d8e` | SVG/SVGZ サポート追加（lunasvg ベース）: 画面サイズに合わせた高品質レンダリング、gzip 展開対応、日本語フォント自動埋め込み、最大 50MB（x64）/20MB（x86）のファイルサイズ制限 |
 
@@ -80,62 +80,6 @@ task build                                    # Release|x64 リビルド（v145�
 task test                                     # 単体テストと E2E テスト（変更のある分だけビルドしてから実行）
 task release VERSION=1.3.46.0-20260215.1      # フルリリース（release.ps1 を実行）
 ```
-
-### mimalloc 統合
-
-JPEGView は mimalloc メモリアロケータを使用してメモリ割り当てを最適化している。
-
-#### mimalloc のビルド手順
-
-1. **リポジトリのクローン**
-   ```bash
-   cd D:\project-tmp
-   git clone https://github.com/microsoft/mimalloc.git
-   cd mimalloc
-   ```
-
-2. **CMakeSettings.json の編集**
-
-   `CMakeSettings.json` に以下の x64-Release 構成を追加:
-   ```json
-   {
-     "name": "x64-Release",
-     "generator": "Ninja",
-     "configurationType": "Release",
-     "inheritEnvironments": ["msvc_x64_x64"],
-     "buildRoot": "${projectDir}\\out\\build\\${name}",
-     "installRoot": "${projectDir}\\out\\install\\${name}",
-     "cmakeCommandArgs": "-DMI_OVERRIDE=ON -DMI_BUILD_SHARED=OFF -DMI_BUILD_TESTS=OFF -DMI_BUILD_OBJECT=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
-     "buildCommandArgs": "",
-     "ctestCommandArgs": ""
-   }
-   ```
-
-   重要なオプション:
-   - `MI_OVERRIDE=ON`: malloc/free/new/delete を override
-   - `MI_BUILD_SHARED=OFF`: 静的ライブラリとしてビルド
-   - `CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`: `/MT` で静的 CRT リンク
-
-3. **Visual Studio 2026 でビルド**
-
-   VS2026 で `mimalloc` フォルダを開き、x64-Release 構成を選択してビルド。
-
-   出力: `out/build/x64-Release/mimalloc.lib` (約 811KB)
-
-4. **ライブラリのコピー**
-   ```bash
-   cp D:/project-tmp/mimalloc/out/build/x64-Release/mimalloc.lib \
-      src/JPEGView/mimalloc/lib64/
-   ```
-
-#### JPEGView への統合（完了済み）
-
-`src/JPEGView/JPEGView.vcxproj` の Release|x64 構成に以下が追加済み:
-
-- **AdditionalDependencies**: `plutovg.lib;lunasvg.lib;mimalloc.lib;...`
-- **AdditionalOptions**: `/INCLUDE:mi_version`（override 機能を有効化）
-
-リンカーは `LibraryPath` に追加した `$(ProjectDir)mimalloc\lib64`（`src/JPEGView/mimalloc/lib64/`）から mimalloc.lib を見つける。
 
 ## テスト
 
@@ -307,8 +251,6 @@ JPEGView の高速表示は以下 6 層の最適化技術の組み合わせで�
 #### 最適化の連携
 
 これら 6 層の最適化が連携することで、大画像でもスムーズな表示切り替えとリアルタイムのパン/ズーム/色調調整を実現している。特に先読み+非同期処理+事前 GetDIB により、次の画像に切り替えた瞬間に既にリサイズ済み DIB が準備完了しているという点が高速表示の核心だ。
-
-さらに、**mimalloc メモリアロケータ**の統合により、頻繁なメモリ割り当て・解放（画像バッファ、SIMD 処理用一時バッファ等）のオーバーヘッドが削減され、マルチスレッド環境でのメモリアロケーション競合も最小化されている。
 
 ## サードパーティライブラリ
 
