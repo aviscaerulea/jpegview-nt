@@ -72,6 +72,7 @@
     <TestSettings Include="JPEGView.ini" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="$(AppDir)Version.targets" />
   <Target Name="CopyTestSettings" AfterTargets="Build">
     <Copy SourceFiles="@(TestSettings)" DestinationFolder="$(OutDir)" />
   </Target>

@@ -18,14 +18,6 @@ IF EXIST "%XOUT_BASE%" (
 	exit /b 1
 )
 
-REM detect version from source
-SET JPV_VER=
-echo ~ Resource:
-findstr /l /c:JPEGVIEW_VERSION "%JPV_ROOT%\src\JPEGView\resource.h"
-echo ~ rc:
-findstr /l /i /c:FILEVERSION /c:PRODUCTVERSION "%JPV_ROOT%\src\JPEGView\JPEGView.rc"
-
-
 SET JPV_VER=%~1
 echo ~ Command Line: %JPV_VER%
 

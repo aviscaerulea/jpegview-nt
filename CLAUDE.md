@@ -70,6 +70,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 pwsh -Command "Enable-VSDev; msbuild src/JPEGView.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /t:Rebuild /m:8 /v:minimal /nologo"
 ```
 
+### 版の表示
+
+exe の版は、ビルドのたびに `src/JPEGView/Version.targets` が `git describe` から生成する。ソースに版を書かない。
+
+- タグどおりのソースでは `1.3.46.0-20260215.1`、タグより後のソースでは末尾にコミット情報、未コミットの変更があれば `-dirty` が付く
+- リリースのワークフローは、exe の版がタグと違うと zip を添付せずに失敗する
+
 ### タスクランナー（go-task）
 
 `Taskfile.yml` で頻出オペレーションをタスクとして定義している。
@@ -86,7 +93,7 @@ task release VERSION=1.3.46.0-20260215.1      # フルリリース（release.ps1
 | 種類 | 場所 | 確かめること |
 |---|---|---|
 | 単体（doctest） | `tests/unit/` | 製品のソースを直接ビルドし、デコード、壊れた画像、EXIF、保存、拡大縮小、ファイル一覧、画像のキャッシュ、フォルダーの監視を確かめる |
-| E2E（pytest） | `tests/e2e/` | 見えないデスクトップで実物の `JPEGView.exe` を起動し、キー操作の結果を画面の画素とタイトルで確かめる |
+| E2E（pytest） | `tests/e2e/` | 見えないデスクトップで実物の `JPEGView.exe` を起動し、キー操作の結果を画面の画素とタイトルで確かめる。版の表示がビルド元のタグと一致することも確かめる |
 
 実行は `task test`、`task test:unit`、`task test:e2e` で、CI は `.github/workflows/test.yml` が担う。
 テスト画像、乱数、メモリ破壊の検査（ASan）の扱いは `tests/CLAUDE.md` にある。

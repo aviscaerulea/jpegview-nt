@@ -39,6 +39,17 @@ jobs:
           MSBUILD_TARGET: "JPEGView:Rebuild;WICLoader:Rebuild"
         run: build.bat src\JPEGView.sln Release x64
 
+      - name: Check that the built version matches the tag
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $built = (Get-Item src\JPEGView\bin\x64\Release\JPEGView.exe).VersionInfo.ProductVersion
+          if ($built -ne $env:VERSION) {
+            Write-Error "JPEGView.exe shows version '$built', but the tag is '$env:VERSION'"
+            exit 1
+          }
+
       - name: Create zip
         shell: pwsh
         env:

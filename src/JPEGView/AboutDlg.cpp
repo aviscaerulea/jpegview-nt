@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "AboutDlg.h"
+#include "JPEGViewVersion.h"
 #include "NLS.h"
 #include "SettingsProvider.h"
 #include "Helpers.h"

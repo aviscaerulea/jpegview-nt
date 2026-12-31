@@ -46,7 +46,7 @@ def exe(request, tmp_path_factory):
     shutil.copy(SETTINGS, target)
     # 既定のキーで呼べないコマンドを、空いているキーに割り当てる
     keys = (target / "KeyMap.txt.default").read_bytes()
-    (target / "KeyMap.txt").write_bytes(keys + b"\r\nE IDM_CHANGESIZE\r\nB IDM_BATCH_COPY\r\n")
+    (target / "KeyMap.txt").write_bytes(keys + b"\r\nE IDM_CHANGESIZE\r\nB IDM_BATCH_COPY\r\nV IDM_ABOUT\r\n")
     return target / "JPEGView.exe"
 
 

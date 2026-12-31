@@ -1,6 +1,7 @@
 // Microsoft Visual C++ generated resource script.
 //
 #include "resource.h"
+#include "JPEGViewVersion.h"
 
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
@@ -497,8 +498,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,3,46,0
- PRODUCTVERSION 1,3,46,0
+ FILEVERSION JPEGVIEW_VERSION_NUMBERS
+ PRODUCTVERSION JPEGVIEW_VERSION_NUMBERS
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -515,12 +516,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Kevin M (sylikc)"
             VALUE "FileDescription", "JPEGView-nt"
-            VALUE "FileVersion", "1.3.46.0-20260217.1"
+            VALUE "FileVersion", JPEGVIEW_VERSION
             VALUE "InternalName", "JPEGView-nt"
             VALUE "LegalCopyright", "Copyright 2026 nikai, 2020-2023 Kevin M (sylikc), 2006-2018 David Kleiner"
             VALUE "OriginalFilename", "JPEGView.exe"
             VALUE "ProductName", "JPEGView-nt"
-            VALUE "ProductVersion", "1.3.46.0-20260217.1"
+            VALUE "ProductVersion", JPEGVIEW_VERSION
         END
     END
     BLOCK "VarFileInfo"

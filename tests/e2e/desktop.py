@@ -16,6 +16,7 @@ from ctypes import wintypes
 
 GENERIC_ALL = 0x10000000
 WM_NULL = 0x0000
+WM_GETTEXT = 0x000D
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_COMMAND = 0x0111
@@ -100,6 +101,7 @@ _declare(user32, "SetThreadDesktop", wintypes.BOOL, wintypes.HANDLE)
 _declare(user32, "EnumDesktopWindows", wintypes.BOOL, wintypes.HANDLE, WNDENUMPROC, wintypes.LPARAM)
 _declare(user32, "GetWindowThreadProcessId", wintypes.DWORD, wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
 _declare(user32, "IsWindowVisible", wintypes.BOOL, wintypes.HWND)
+_declare(user32, "GetDlgItem", wintypes.HWND, wintypes.HWND, ctypes.c_int)
 _declare(user32, "GetWindowTextW", ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
 _declare(user32, "GetClientRect", wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT))
 _declare(user32, "GetWindowRect", wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT))
@@ -225,6 +227,14 @@ class App:
     def command(self, title, command_id):
         """タイトルに title を含むウィンドウへ WM_COMMAND を送る"""
         _check(user32.PostMessageW(self.wait_window(title), WM_COMMAND, command_id, 0))
+
+    def control_text(self, title, control_id):
+        """タイトルに title を含むダイアログにある、部品の文字列"""
+        control = _check(user32.GetDlgItem(self.wait_window(title), control_id))
+        text = ctypes.create_unicode_buffer(512)
+        _check(user32.SendMessageTimeoutW(control, WM_GETTEXT, len(text), ctypes.addressof(text), 0,
+                                          WAIT_SECONDS * 1000, None))
+        return text.value
 
     def press(self, key):
         """処理中の操作が終わってから、キーを 1 回押す。JPEGView は画像の切り替え中に届いたキーを捨てる"""

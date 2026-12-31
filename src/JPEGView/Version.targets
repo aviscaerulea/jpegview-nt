@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+  </ItemDefinitionGroup>
+  <Target Name="GenerateVersionHeader" BeforeTargets="ClCompile;ResourceCompile">
+    <Exec Command="git describe --tags --always --dirty --match &quot;v*-*&quot;" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="SourceVersion" />
+    </Exec>
+    <PropertyGroup>
+      <SourceVersion>$(SourceVersion.TrimStart('v'))</SourceVersion>
+      <SourceVersionNumbers>0,0,0,0</SourceVersionNumbers>
+      <SourceVersionNumbers Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(SourceVersion)', '^\d+\.\d+\.\d+\.\d+-'))">$(SourceVersion.Split('-')[0].Replace('.', ','))</SourceVersionNumbers>
+    </PropertyGroup>
+    <ItemGroup>
+      <VersionHeaderLine Include="#define JPEGVIEW_VERSION &quot;$(SourceVersion)&quot;" />
+      <VersionHeaderLine Include="#define JPEGVIEW_VERSION_NUMBERS $(SourceVersionNumbers)" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntDir)JPEGViewVersion.h" Lines="@(VersionHeaderLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Message Importance="high" Text="JPEGView version: $(SourceVersion)" />
+  </Target>
+</Project>
