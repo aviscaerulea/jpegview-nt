@@ -54,6 +54,10 @@ public:
 	// Releases the cached image file if an image of the specified name is cached
 	void ReleaseFile(LPCTSTR strFileName);
 
+	// Same as ReleaseFile() but returns immediately, a running load is not waited for.
+	// The file is released before the next image is loaded, or as soon as the thread is idle.
+	void ReleaseFileAsync(LPCTSTR strFileName);
+
 	// Gets the request handle value used for the last request
 	static int GetCurHandleValue() { return m_curHandle; }
 
@@ -83,20 +87,19 @@ private:
 		bool ExceptionError;  // an unhandled exception caused the load to fail
 	};
 
-	// Request to release image file
+	// Request to release the image files in m_filesToRelease, marks itself for deletion if nobody waits for it
 	class CReleaseFileRequest : public CRequestBase {
 	public:
-		CReleaseFileRequest(LPCTSTR strFileName) : CRequestBase() {
-			FileName = strFileName;
+		CReleaseFileRequest() : CRequestBase() {
 			Type = ReleaseFileRequest;
 		}
 
 		enum { ReleaseFileRequest = 1 };
-
-		CString FileName;
 	};
 
 	static volatile int m_curHandle; // Request handle returned by AsyncLoad()
+
+	std::list<CString> m_filesToRelease; // protected by m_csList
 
 	Gdiplus::Bitmap* m_pLastBitmap; // Last read GDI+ bitmap, cached to speed up GIF animations
 	CString m_sLastFileName; // Only for GDI+ files
@@ -113,6 +116,10 @@ private:
 
 	virtual void ProcessRequest(CRequestBase& request);
 	virtual void AfterFinishProcess(CRequestBase& request);
+	// Adds the file to m_filesToRelease
+	void AddFileToRelease(LPCTSTR strFileName);
+	// Releases the files in m_filesToRelease, called on the processing thread
+	void ReleaseFiles();
 	void DeleteCachedGDIBitmap();
 	void DeleteCachedWebpDecoder();
 	void DeleteCachedPngDecoder();

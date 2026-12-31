@@ -3,6 +3,8 @@
 #include "JPEGImage.h"
 #include "JPEGProvider.h"
 #include "ProcessParams.h"
+#include <thread>
+#include <winioctl.h>
 
 // Loader::Load と同じ値の読み込みの指定
 static CProcessParams Params() {
@@ -128,4 +130,73 @@ TEST_CASE("アニメーション GIF は、次のフレームの先読みが残�
 	provider.ClearRequest(image, true);
 	::Sleep(1000);
 	CHECK_UNARY(::DeleteFile(gif));
+}
+
+// ほかの処理がファイルを開こうとすると、Release を呼ぶまで待たせるロック
+class OpenBlocker {
+public:
+	OpenBlocker(LPCTSTR path) {
+		m_overlapped.hEvent = ::CreateEvent(NULL, TRUE, FALSE, NULL);
+		m_file = ::CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+			OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
+		REQUIRE(m_file != INVALID_HANDLE_VALUE);
+		REQUIRE_FALSE(::DeviceIoControl(m_file, FSCTL_REQUEST_BATCH_OPLOCK, NULL, 0, NULL, 0, NULL, &m_overlapped));
+		REQUIRE(::GetLastError() == ERROR_IO_PENDING);
+	}
+	~OpenBlocker() {
+		Release();
+		::CloseHandle(m_overlapped.hEvent);
+	}
+	// ほかの処理が開こうとして待ち始めるまでの待機
+	bool WaitUntilBlocking() { return ::WaitForSingleObject(m_overlapped.hEvent, 10000) == WAIT_OBJECT_0; }
+	void Release() {
+		if (m_file != INVALID_HANDLE_VALUE) {
+			::CloseHandle(m_file);
+			m_file = INVALID_HANDLE_VALUE;
+		}
+	}
+private:
+	HANDLE m_file;
+	OVERLAPPED m_overlapped = {};
+};
+
+TEST_CASE("アニメーションがキャッシュにあっても、全消去は無関係な先読みの完了を待たず、ファイルを閉じる") {
+	TempDir temp;
+	const Bytes png = ReadBytes(FixturePath(_T("rgb.png")));
+	CString a = temp.Write(_T("a.png"), png);
+	CString b = temp.Write(_T("b.png"), png);
+	CString gif = temp.Write(_T("d.gif"), ReadBytes(FixturePath(_T("animated.gif"))));
+	CFileList list(a, Helpers::FS_FileName, true, true);
+	CJPEGProvider provider(NULL, 2, 8);
+	OpenBlocker blocker(b);
+	CJPEGImage* image = Request(provider, a, 0, &list);
+	REQUIRE_UNARY(image != nullptr);
+	provider.NotifyNotUsed(image);
+	image = Request(provider, gif);
+	REQUIRE_UNARY(image != nullptr);
+	REQUIRE(image->IsAnimation());
+	provider.NotifyNotUsed(image);
+	REQUIRE(blocker.WaitUntilBlocking());
+	CHECK_FALSE(::DeleteFile(gif));
+
+	HANDLE cleared = ::CreateEvent(NULL, TRUE, FALSE, NULL);
+	bool waited = false;
+	std::thread watchdog([&] {
+		waited = ::WaitForSingleObject(cleared, 3000) != WAIT_OBJECT_0;
+		if (waited) {
+			blocker.Release();
+		}
+	});
+	provider.ClearAllRequests();
+	::SetEvent(cleared);
+	watchdog.join();
+	::CloseHandle(cleared);
+	CHECK_FALSE(waited);
+
+	bool deleted = false;
+	for (int i = 0; i < 100 && !deleted; i++) {
+		deleted = ::DeleteFile(gif) != 0;
+		::Sleep(20);
+	}
+	CHECK(deleted);
 }

@@ -58,6 +58,7 @@ public:
 	void ClearFailedRequests();
 
 	// Clears the requests for all frames of the given file and closes the file on all threads.
+	// Does not wait for running loads, a thread that is loading closes the file afterwards.
 	// This forces reading the file again next time it is requested.
 	// Any references to CJPEGImage objects of this file get invalid by this call.
 	void ClearRequestsOfFile(LPCTSTR strFileName);

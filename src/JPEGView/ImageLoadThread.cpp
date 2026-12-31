@@ -266,8 +266,13 @@ CImageData CImageLoadThread::GetLoadedImage(int nHandle) {
 }
 
 void CImageLoadThread::ReleaseFile(LPCTSTR strFileName) {
-	CReleaseFileRequest* pRequest = new CReleaseFileRequest(strFileName);
-	ProcessAndWait(pRequest);
+	AddFileToRelease(strFileName);
+	ProcessAndWait(new CReleaseFileRequest());
+}
+
+void CImageLoadThread::ReleaseFileAsync(LPCTSTR strFileName) {
+	AddFileToRelease(strFileName);
+	ProcessAsync(new CReleaseFileRequest());
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -276,22 +281,10 @@ void CImageLoadThread::ReleaseFile(LPCTSTR strFileName) {
 
 // Called on the processing thread
 void CImageLoadThread::ProcessRequest(CRequestBase& request) {
+	ReleaseFiles();
 	if (request.Type == CReleaseFileRequest::ReleaseFileRequest) {
-		CReleaseFileRequest& rq = (CReleaseFileRequest&)request;
-		if (rq.FileName == m_sLastFileName) {
-			DeleteCachedGDIBitmap();
-		}
-		if (rq.FileName == m_sLastWebpFileName) {
-			DeleteCachedWebpDecoder();
-		}
-		if (rq.FileName == m_sLastPngFileName) {
-			DeleteCachedPngDecoder();
-		}
-		if (rq.FileName == m_sLastJxlFileName) {
-			DeleteCachedJxlDecoder();
-		}
-		if (rq.FileName == m_sLastAvifFileName) {
-			DeleteCachedAvifDecoder();
+		if (request.EventFinished == NULL) {
+			request.Deleted = true;
 		}
 		return;
 	}
@@ -453,6 +446,38 @@ static void LimitOffsets(CPoint& offsets, CSize clippingSize, const CSize & imag
 	nMaxOffsetY = max(0, nMaxOffsetY);
 	offsets.x = max(-nMaxOffsetX, min(+nMaxOffsetX, offsets.x));
 	offsets.y = max(-nMaxOffsetY, min(+nMaxOffsetY, offsets.y));
+}
+
+void CImageLoadThread::AddFileToRelease(LPCTSTR strFileName) {
+	Helpers::CAutoCriticalSection criticalSection(m_csList);
+	m_filesToRelease.push_back(strFileName);
+}
+
+void CImageLoadThread::ReleaseFiles() {
+	std::list<CString> files;
+	{
+		Helpers::CAutoCriticalSection criticalSection(m_csList);
+		files.swap(m_filesToRelease);
+	}
+	for (const CString& sFileName : files) {
+		if (sFileName == m_sLastFileName) {
+			DeleteCachedGDIBitmap();
+		}
+		if (sFileName == m_sLastWebpFileName) {
+			DeleteCachedWebpDecoder();
+		}
+#ifndef WINXP
+		if (sFileName == m_sLastPngFileName) {
+			DeleteCachedPngDecoder();
+		}
+		if (sFileName == m_sLastJxlFileName) {
+			DeleteCachedJxlDecoder();
+		}
+		if (sFileName == m_sLastAvifFileName) {
+			DeleteCachedAvifDecoder();
+		}
+#endif
+	}
 }
 
 void CImageLoadThread::DeleteCachedGDIBitmap() {

@@ -173,7 +173,7 @@ void CJPEGProvider::ClearRequestsOfFile(LPCTSTR strFileName) {
 		}
 	}
 	for (int i = 0; i < m_nNumThread; i++) {
-		m_pWorkThreads[i]->ReleaseFile(sFileName);
+		m_pWorkThreads[i]->ReleaseFileAsync(sFileName);
 	}
 }
 
