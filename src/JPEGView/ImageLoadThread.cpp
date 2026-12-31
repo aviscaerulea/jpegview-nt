@@ -585,7 +585,8 @@ void CImageLoadThread::ProcessReadJPEGRequest(CRequest * request) {
 			return;
 		}
 		unsigned int nNumBytesRead;
-		if (::ReadFile(hFile, pBuffer, nFileSize, (LPDWORD) &nNumBytesRead, NULL) && nNumBytesRead == nFileSize) {
+		if (::ReadFile(hFile, pBuffer, nFileSize, (LPDWORD) &nNumBytesRead, NULL) && nNumBytesRead == nFileSize
+			&& Helpers::CountJPEGScans(pBuffer, nFileSize) <= MAX_JPEG_SCANS) {
 			bool bUseGDIPlus = CSettingsProvider::This().ForceGDIPlus() || CSettingsProvider::This().UseEmbeddedColorProfiles();
 			if (bUseGDIPlus) {
 				IStream* pStream = NULL;

@@ -22,6 +22,8 @@ void * TurboJpeg::ReadImage(int &width,
 		return NULL;
 	}
 
+	tj3Set(hDecoder, TJPARAM_SCANLIMIT, MAX_JPEG_SCANS);
+
 	unsigned char* pPixelData = NULL;
 	int nResult = tj3DecompressHeader(hDecoder, (unsigned char*)buffer, sizebytes);
 	if (nResult == 0) {

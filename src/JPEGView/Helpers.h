@@ -234,6 +234,9 @@ namespace Helpers {
 	// To find the first non-marker block, set nMarker to zero.
 	void* FindJPEGMarker(void* pJPEGStream, int nStreamLength, unsigned char nMarker);
 
+	// Counts the scans of the JPEG image. Bytes in other segments and after the end of the image do not count.
+	int CountJPEGScans(const void* pJPEGStream, int nStreamLength);
+
 	// Finds the EXIF block in the JPEG bytes stream, NULL if no EXIF block
 	void* FindEXIFBlock(void* pJPEGStream, int nStreamLength);
 

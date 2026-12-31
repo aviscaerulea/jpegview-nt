@@ -1,4 +1,6 @@
 #include "support.h"
+#include "TJPEGWrapper.h"
+#include "libjpeg-turbo\include\turbojpeg.h"
 #include <psapi.h>
 #include <random>
 #include <stdlib.h>
@@ -228,6 +230,65 @@ TEST_CASE("フレームのない壊れた JPEG XR を読み返しても、メモ
 		CHECK_FALSE(loader.Load(path).Image);
 	}
 	CHECK(PrivateUsage() < before + padding);
+}
+
+// バイト列の末尾への追加
+static void Append(Bytes& data, std::initializer_list<unsigned char> bytes) {
+	data.insert(data.end(), bytes);
+}
+
+// 同じ内容のスキャンを scans 個並べた、16x16 のグレースケールのプログレッシブ JPEG
+static Bytes ProgressiveJpeg(int scans) {
+	Bytes jpeg = { 0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00 };
+	jpeg.insert(jpeg.end(), 64, 1);
+	Append(jpeg, { 0xff, 0xc2, 0x00, 0x0b, 8, 0, 16, 0, 16, 1, 1, 0x11, 0 });
+	Append(jpeg, { 0xff, 0xc4, 0x00, 0x14, 0x00, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+	for (int i = 0; i < scans; i++) {
+		Append(jpeg, { 0xff, 0xda, 0x00, 0x08, 1, 1, 0x00, 0, 0, 0x00, 0x0f });
+	}
+	Append(jpeg, { 0xff, 0xd9 });
+	return jpeg;
+}
+
+TEST_CASE("スキャンが 500 個までの JPEG は読み、超える JPEG は読まない") {
+	TempDir temp;
+	Loader loader;
+	CHECK_UNARY(loader.Load(temp.Write(_T("500.jpg"), ProgressiveJpeg(500))).Image != nullptr);
+	CHECK_FALSE(loader.Load(temp.Write(_T("501.jpg"), ProgressiveJpeg(501))).Image);
+}
+
+TEST_CASE("RAW や PSD に埋め込まれた JPEG も、スキャンが 500 個を超えると読まない") {
+	auto reads = [](int scans) {
+		Bytes jpeg = ProgressiveJpeg(scans);
+		int width, height, channels;
+		TJSAMP subsampling;
+		bool outOfMemory;
+		std::unique_ptr<unsigned char[]> pixels((unsigned char*)TurboJpeg::ReadImage(
+			width, height, channels, subsampling, outOfMemory, jpeg.data(), (int)jpeg.size()));
+		return pixels != nullptr;
+	};
+	CHECK(reads(500));
+	CHECK_FALSE(reads(501));
+}
+
+TEST_CASE("スキャンの開始に見えるバイト列が画像の外に多くある JPEG も読める") {
+	Bytes marks;
+	for (int i = 0; i < 1000; i++) {
+		Append(marks, { 0xff, 0xda });
+	}
+	Bytes jpeg = ReadBytes(FixturePath(_T("baseline.jpg")));
+	Bytes comment = { 0xff, 0xfe, (unsigned char)((marks.size() + 2) >> 8), (unsigned char)(marks.size() + 2) };
+	comment.insert(comment.end(), marks.begin(), marks.end());
+
+	Bytes inComment = jpeg;
+	inComment.insert(inComment.begin() + 2, comment.begin(), comment.end());
+	Bytes afterEnd = jpeg;
+	afterEnd.insert(afterEnd.end(), marks.begin(), marks.end());
+
+	TempDir temp;
+	Loader loader;
+	CHECK_UNARY(loader.Load(temp.Write(_T("comment.jpg"), inComment)).Image != nullptr);
+	CHECK_UNARY(loader.Load(temp.Write(_T("after.jpg"), afterEnd)).Image != nullptr);
 }
 
 // 本文を svg 要素で囲んだ SVG

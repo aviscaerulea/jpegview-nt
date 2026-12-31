@@ -418,6 +418,38 @@ void* FindJPEGMarker(void* pJPEGStream, int nStreamLength, unsigned char nMarker
 	}
 }
 
+int CountJPEGScans(const void* pJPEGStream, int nStreamLength) {
+	const uint8* pPos = (const uint8*)pJPEGStream;
+	const uint8* pEnd = pPos + nStreamLength;
+	int nScans = 0;
+	while ((pPos = (const uint8*)memchr(pPos, 0xFF, pEnd - pPos)) != NULL) {
+		while (pPos < pEnd && *pPos == 0xFF) pPos++;
+		if (pPos == pEnd) {
+			break;
+		}
+		uint8 nMarker = *pPos++;
+		if (nMarker == 0xD9) {
+			break;
+		}
+		bool bHasLength = nMarker >= 0xC0 && (nMarker < 0xD0 || nMarker > 0xD8);
+		if (!bHasLength) {
+			continue;
+		}
+		if (nMarker == 0xDA) {
+			nScans++;
+		}
+		if (pEnd - pPos < 2) {
+			break;
+		}
+		int nLength = pPos[0] * 256 + pPos[1];
+		if (nLength > pEnd - pPos) {
+			break;
+		}
+		pPos += nLength;
+	}
+	return nScans;
+}
+
 void* FindEXIFBlock(void* pJPEGStream, int nStreamLength) {
 	uint8* pEXIFBlock = (uint8*)Helpers::FindJPEGMarker(pJPEGStream, nStreamLength, 0xE1);
 	if (pEXIFBlock == NULL) {
